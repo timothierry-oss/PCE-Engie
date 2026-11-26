@@ -1,0 +1,2 @@
+analysed_days,gw,revenue_eur,revenue_eur_mw,revenue_eur_mw_day,price_taker_1mw_eur_mw_day,cycles_per_day,stored_start_pct,stored_end_pct,stored_change_mwh,stored_change_valued_eur,mean_price_base,mean_price_fleet,spread_2h_base,spread_2h_fleet,cycle_budget,cycles_tranche1
+314,5.00,274109021.36,54821.80,174.59,264.21,1.00,0.00,0.00,0.00,0.00,87.73,86.40,133.89,97.95,316.00,316.00

@@ -1,0 +1,57 @@
+feature,coef_x,coef_x2
+hour_00,4.06839,4.74819
+hour_01,4.46448,3.47383
+hour_02,5.29404,1.03300
+hour_03,6.35138,-0.98424
+hour_04,6.80082,-1.73667
+hour_05,6.51047,-0.91097
+hour_06,4.89781,0.72752
+hour_07,4.91488,1.48658
+hour_08,4.27934,3.67310
+hour_09,2.34894,6.90309
+hour_10,2.16053,9.66248
+hour_11,0.14042,9.93530
+hour_12,-4.73488,18.28032
+hour_13,-1.54930,17.16608
+hour_14,10.79474,-2.81152
+hour_15,11.36996,0.39913
+hour_16,5.60315,9.78005
+hour_17,3.53090,6.01197
+hour_18,2.22576,10.40828
+hour_19,1.56756,13.52087
+hour_20,0.82160,13.85228
+hour_21,0.51663,13.01633
+hour_22,1.16621,11.28023
+hour_23,2.65119,7.95366
+p0_spline_0,83.78844,147.04535
+p0_spline_1,-5.13103,19.87491
+p0_spline_2,-0.21885,-16.49890
+p0_spline_3,-5.61568,-2.33653
+p0_spline_4,-4.32125,-10.65016
+p0_spline_5,-1.95267,-4.62609
+p0_spline_6,-6.52250,-16.74768
+p0_spline_7,26.16858,40.80799
+weekend (standardised),0.99608,-2.61219
+season_sin (standardised),-1.14426,0.80793
+season_cos (standardised),-0.46992,-2.88726
+p0_hour_before (standardised),8.25107,-16.85291
+p0_hour_after (standardised),5.10029,-9.94549
+p0_day_mean (standardised),-6.03182,21.25649
+p0_day_min (standardised),1.40823,-5.34694
+p0_day_max (standardised),-0.25852,-0.01732
+p0_day_range (standardised),-1.11698,3.13640
+demand (standardised),6.13725,-0.09589
+wind (standardised),-0.36188,-1.62228
+solar_pv (standardised),-1.97261,-8.06990
+solar_thermal (standardised),-0.16973,-6.26942
+hydro (standardised),-2.80461,-6.55680
+nuclear (standardised),-3.36690,-0.71089
+combined_cycle (standardised),-9.26701,-5.70923
+cogeneration (standardised),-3.30408,4.38033
+net_imports (standardised),-6.46549,-3.28764
+pumped_consumption (standardised),-3.28201,3.09729
+pumped_generation (standardised),-1.26053,2.41068
+residual_demand (standardised),7.27773,11.61900
+renewable_share (standardised),-5.36626,-0.47859
+gas (standardised),-3.66533,3.24108
+co2 (standardised),-1.07968,0.32877
