@@ -231,6 +231,8 @@ def main() -> None:
     title = f"ENGIE forecast ({case['name']}) with BESS in price equilibrium, {args.duration:g} h"
     if illustrative:
         title = "ILLUSTRATIVE, NOT A SCENARIO. " + title
+    if args.damping != 1:
+        title += f", SENSITIVITY response x {args.damping:g}"
     yearly_figure(res, list(fleets), args.scenario, title, out / "lp_spread_revenue.png")
     years = [a for a in PROFILE_YEARS if a in set(local.dt.year)] or sorted(set(local.dt.year))[:1]
     profile_figure(hourly, list(results)[-1], args.scenario, years, comp, title, out / "lp_profile.png")
@@ -337,7 +339,7 @@ def seasons_figure(seasonal: pd.DataFrame, fleets: list[str], scenario: str, tit
     """Revenue per MW relative to the price taker, by season, mean over the years."""
     order = ["DJF", "MAM", "JJA", "SON"]
     m = seasonal.groupby(["fleet", "season"])["revenue_vs_price_taker_pct"].mean().unstack("season")[order]
-    fig, ax = plt.subplots(figsize=(9, 4.4))
+    fig, ax = plt.subplots(figsize=(10, 4.4))
     width = 0.8 / len(fleets)
     for i, (f, c) in enumerate(zip(fleets, colours(len(fleets)), strict=True)):
         ax.bar(np.arange(4) + (i - (len(fleets) - 1) / 2) * width, m.loc[f], width=width, color=c,
@@ -345,7 +347,7 @@ def seasons_figure(seasonal: pd.DataFrame, fleets: list[str], scenario: str, tit
     ax.set_xticks(range(4), ["Winter (DJF)", "Spring (MAM)", "Summer (JJA)", "Autumn (SON)"])
     ax.axhline(0, color=GREY, linewidth=1)
     ax.set_ylabel("Revenue per MW vs price taker (%)", fontsize=9, color=INK_2)
-    ax.legend(frameon=False, fontsize=7, ncol=2)
+    ax.legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1))  # outside the bars
     style(ax)
     fig.suptitle(title + ": revenue loss by season (mean over the years)", x=0.01, ha="left", fontsize=10,
                  color=INK)
