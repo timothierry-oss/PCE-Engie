@@ -27,78 +27,74 @@ Limites à garder en tête : prix aceptante dans `battery.py` (plafond de revenu
 
 ## Structure du code
 
-```
-config/base.yaml                 paramètres : dates de téléchargement, batterie (durée, rendement, cycles)
-src/pce68/data/omie.py           téléchargement et lecture de marginalpdbc (prix horaires puis quart d'heure)
-src/pce68/data/curvas.py         lecture des courbes curva_pbc et prix à l'intersection offre/demande
-src/pce68/data/esios.py          fondamentaux ESIOS (demande, production par filière), token dans .env ou ESIOS_TOKEN
-src/pce68/data/mibgas.py         prix du gaz : indice journalier MIBGAS-ES (Excel annuel de MIBGAS)
-src/pce68/features/regimenes.py  régimes : pre_crisis, crisis_gas, excepcion_iberica, normalizacion
-src/pce68/features/metrics.py    spread quotidien (N heures les plus chères moins N les moins chères)
-src/pce68/dispatch/battery.py    arbitrage d'une batterie de 1 MW, un cycle par jour, prix aceptante
-src/pce68/excel.py               mise en forme des tableaux Excel (utilisée par 04 et 05)
-src/pce68/dispatch/flota.py      parc de batteries ajouté aux courbes OMIE (charge = demande, décharge = offre)
-src/pce68/dispatch/lp.py         parc planifié par LP sur toute la période (état de charge continu, budget de cycles)
-scripts/01_descarga_omie.py      télécharge les prix OMIE -> data/processed/precios_omie.parquet
-scripts/02_descarga_curvas.py    télécharge les courbes, les réduit en parquet (data/processed/curvas/)
-scripts/03_valida_curvas.py      compare l'intersection des courbes au prix publié par OMIE
-scripts/04_exporta_excel.py      génère reports/analisis_exploratorio.xlsx (SORTIE, jamais éditée à la main)
-scripts/05_simula_baterias.py    simulation avant/après -> reports/simulacion/ (CSV, PNG, xlsx : SORTIES)
-scripts/06_simula_lp.py          simulation LP sur plusieurs jours -> reports/simulacion_lp/ (CSV, PNG : SORTIES)
-scripts/07_descarga_fundamentales.py  ESIOS -> data/processed/fundamentales.parquet (indicateurs dans config/base.yaml)
-scripts/08_simula_rejilla.py     grille de parcs (1 à 17 GW), une seule LP avec « photos » -> panel p^X
-                                 data/processed/panel_bess_*.parquet + reports/rejilla/ (SORTIES)
-scripts/09_descarga_combustibles.py  gaz MIBGAS + CO2 ESIOS 1391 -> data/processed/combustibles.parquet
-src/pce68/modelo/impacto.py      étapes 2-3 du document client : variables z, ridge et gradient boosting de
-                                 y = p^X/p0, validation par mois, ajusta_prevision (p' = ŷ · p^E)
-scripts/10_modelo_impacto.py     apprend f(t, X, z) sur le panel -> reports/modelo/ + modèle .joblib (SORTIES)
-scripts/11_compara_modelos.py    compare les modèles de 10 (entraînements x ridge/gbm x delta/p0sq) sur les MÊMES lignes
-                                 -> reports/modelo/comparacion/ (CSV, PNG, model_comparison.xlsx : SORTIES)
-src/pce68/modelo/respuesta.py    réponse du prix à la puissance nette du parc (g(d, z), croissante, interpolée), apprise des courbes
-src/pce68/dispatch/equilibrio.py LP en équilibre avec la réponse du prix : equilibre_exacto (1 LP, potentiel convexe) et
-                                 equilibrio_parque (itératif, ne converge pas avec une réponse en escaliers : référence)
-scripts/13_respuesta_precio.py   calcule la réponse exacte sur les courbes, entraîne g, valide contre le simulateur -> reports/respuesta/
-src/pce68/modelo/prevision.py    prévision ENGIE (forecast_base_case.xlsx) -> entrée de ajusta_prevision, couverture du domaine
-scripts/14_lp_forecast.py        LP + réponse du prix sur la prévision ENGIE 2027-2040 -> data/processed/prevision_lp/ (CONFIDENTIEL)
-scripts/12_ajusta_prevision.py   applique le modèle à la prévision ENGIE 2027-2040 -> data/processed/prevision_ajustada/
-                                 (CONFIDENTIEL : jamais dans reports/, dossier ignoré par git)
-tests/                           pytest (test_pce68.py, test_curvas.py, test_flota.py, test_lp.py, test_esios.py,
-                                 test_mibgas.py, test_modelo.py, test_prevision.py, test_equilibrio.py, test_respuesta.py)
-```
-
-Les dossiers `src/data`, `src/dispatch`, `src/features` (hors `src/pce68`) sont d'anciennes copies : **le code utilisé est dans `src/pce68`**. Ne les modifie pas ; propose de les supprimer.
-
-## Commandes (macOS, sans `make`)
+Le code a été traduit en anglais le 26/11/2026 (noms, commentaires, config, colonnes, chemins des sorties).
+Correspondance avec les anciens noms espagnols : `fiches/glossaire_es_en.md`.
 
 ```
-uv sync                                          # installer les dépendances (crée .venv)
-uv run python -m pytest -q                       # tests (utiliser python -m pytest, voir pièges)
-uv run python scripts/01_descarga_omie.py        # prix OMIE
-uv run python scripts/02_descarga_curvas.py --cada 10
-uv run python scripts/03_valida_curvas.py --dia 2025-05-15
-uv run python scripts/04_exporta_excel.py [--demo]
-uv run python scripts/05_simula_baterias.py [--dia 2025-05-15 --gw 0 2 5 10 17 --paso-mw 250]   # ~8 min
-uv run python scripts/05_simula_baterias.py --desde-csv   # refait Excel et PNG depuis les CSV, sans resimuler
-uv run python scripts/02_descarga_curvas.py --desde 2026-09-01 --hasta 2026-09-14 --cada 1
-uv run python scripts/06_simula_lp.py            # paramètres : config/base.yaml, section simulacion_lp (~2 min)
-uv run python scripts/06_simula_lp.py --desde-csv   # refait l'Excel et les PNG depuis les CSV, sans resimuler
-open reports/simulacion_lp/simulacion_lp_20260901_20260914.xlsx
-uv run python scripts/07_descarga_fundamentales.py [--buscar "eolica"]   # token ESIOS lu dans .env (ou ESIOS_TOKEN)
-uv run python scripts/03_valida_curvas.py --dia 2024-01-17 2026-08-12 --csv reports/validacion/validacion_curvas.csv
-uv run python scripts/08_simula_rejilla.py      # grille de GW sur 2026 (config : section rejilla)
-uv run python scripts/08_simula_rejilla.py --desde-panel   # refait résumé et figures sans resimuler
-uv run python scripts/09_descarga_combustibles.py
-uv run python scripts/10_modelo_impacto.py [--modelos ridge]   # config : section modelo (~ quelques min)
-uv run python scripts/08_simula_rejilla.py --desde 2025-10-01 --hasta 2025-12-31   # panel T4 2025 (quarts d'heure)
-uv run python scripts/11_compara_modelos.py     # compare les entraînements (config : section comparacion)
-open reports/modelo/comparacion/model_comparison.xlsx
-uv run python scripts/13_respuesta_precio.py    # réponse du prix + validation (~4 min ; cache data/processed/respuesta_dp_*.npz)
-uv run python scripts/14_lp_forecast.py [--anios 2027 2028]   # ~6 min pour 14 ans ; sorties dans data/, pas dans reports/
-uv run python scripts/12_ajusta_prevision.py   # prévision ENGIE ajustée (config : section prevision) ; sorties dans data/
-open reports/analisis_exploratorio.xlsx
+config/base.yaml                     paramètres : dates, batterie (durée, rendement, cycles), sections par script
+src/pce68/data/omie.py               téléchargement et lecture de marginalpdbc (prix horaires puis quart d'heure)
+src/pce68/data/versions.py           versions des fichiers OMIE (.1, puis .2, .3... pour un jour corrigé)
+src/pce68/data/curves.py             lecture des courbes curva_pbc et prix à l'intersection offre/demande
+src/pce68/data/esios.py              fondamentaux ESIOS (demande, production par filière), token dans .env ou ESIOS_TOKEN
+src/pce68/data/mibgas.py             prix du gaz : indice journalier MIBGAS-ES (Excel annuel de MIBGAS)
+src/pce68/features/regimes.py        régimes : pre_crisis, gas_crisis, iberian_exception, normalisation
+src/pce68/features/metrics.py        spread quotidien (N heures les plus chères moins N les moins chères)
+src/pce68/dispatch/battery.py        arbitrage d'une batterie de 1 MW, un cycle par jour, preneuse de prix
+src/pce68/dispatch/fleet.py          parc de batteries ajouté aux courbes OMIE (charge = demande, décharge = offre)
+src/pce68/dispatch/lp.py             parc planifié par LP sur toute la période (état de charge continu, budget de cycles)
+src/pce68/dispatch/equilibrium.py    LP en équilibre avec la réponse du prix : exact_equilibrium (1 LP, potentiel
+                                     convexe) et fleet_equilibrium (itératif, référence)
+src/pce68/model/impact.py            étapes 2-3 du document client : variables z, ridge et gradient boosting de
+                                     y = p^X/p0 ou delta, validation par mois, adjust_forecast (p' = ŷ · p^E)
+src/pce68/model/response.py          réponse du prix à la puissance nette du parc (g(d, z), croissante, interpolée)
+src/pce68/model/forecast.py          prévision ENGIE (forecast_base_case.xlsx) -> entrées des modèles, couverture
+src/pce68/excel.py                   mise en forme des tableaux Excel
+scripts/01_download_omie.py          prix OMIE -> data/processed/omie_prices.parquet
+scripts/02_download_curves.py        courbes, réduites en parquet -> data/processed/curves/
+scripts/03_validate_curves.py        intersection des courbes contre le prix publié -> reports/validation/
+scripts/04_export_excel.py           reports/exploratory_analysis.xlsx (SORTIE, jamais éditée à la main)
+scripts/05_simulate_batteries.py     simulation avant/après sur un jour -> reports/simulation/
+scripts/06_simulate_lp.py            simulation LP sur plusieurs jours -> reports/simulation_lp/
+scripts/07_download_fundamentals.py  ESIOS -> data/processed/fundamentals.parquet
+scripts/08_simulate_grid.py          grille de parcs (1 à 17 GW) -> data/processed/panel_bess_*.parquet + reports/grid/
+scripts/09_download_fuels.py         gaz MIBGAS + CO2 ESIOS 1391 -> data/processed/fuels.parquet
+scripts/10_impact_model.py           apprend f(t, X, z) -> reports/model/ + data/processed/impact_model_*.joblib
+scripts/11_compare_models.py         compare les entraînements du 10 sur les MÊMES lignes -> reports/model/comparison/
+scripts/12_adjust_forecast.py        émulateur appliqué à la prévision ENGIE -> data/processed/forecast_adjusted/ (CONFIDENTIEL)
+scripts/13_price_response.py         réponse du prix + validation contre le simulateur -> reports/response/
+scripts/14_lp_forecast.py            LP + réponse du prix sur la prévision ENGIE -> data/processed/forecast_lp/ (CONFIDENTIEL)
+tests/                               pytest, un fichier par module
 ```
 
-Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 26/11/2026) : noms de fonctions, de variables, de modules et de scripts, commentaires, docstrings, clés de config, colonnes des données. La traduction de l'ancien code espagnol est en cours sur la branche `ameliorations-equipe` ; n'écris plus de code en espagnol. Les explications à l'équipe restent en français. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.
+Les sorties dérivées de la prévision ENGIE restent dans `data/` (ignoré par git), jamais dans `reports/`.
+
+## Commandes
+
+Environnement hors du projet : `export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"` (dans `~/.zshrc`).
+
+```
+uv sync --all-groups                                   # dépendances
+uv run python -m pytest -q                             # tests (pas `uv run pytest`)
+uv run ruff check .                                    # lint
+uv run python scripts/01_download_omie.py              # ~11 min la première fois
+uv run python scripts/02_download_curves.py --start 2025-10-01 --end 2026-11-12 --every 1   # ~18 min, 8 Go transférés
+uv run python scripts/07_download_fundamentals.py [--search "eolica"]                     # ~10 min
+uv run python scripts/09_download_fuels.py
+uv run python scripts/03_validate_curves.py --day 2025-05-15 [--csv reports/validation/curve_validation.csv]
+uv run python scripts/04_export_excel.py [--demo]
+uv run python scripts/05_simulate_batteries.py [--day 2025-05-15 --gw 0 2 5 10 17 --step-mw 250] [--from-csv]
+uv run python scripts/06_simulate_lp.py [--start 2026-09-01 --end 2026-09-14] [--from-csv]
+uv run python scripts/08_simulate_grid.py                                    # 2026 (~2 min)
+uv run python scripts/08_simulate_grid.py --start 2025-10-01 --end 2025-12-31   # T4 2025
+uv run python scripts/10_impact_model.py                                    # T4 2025 + 2026 (~4 min)
+uv run python scripts/10_impact_model.py --periods 2026-01-01:2026-11-12    # 2026 seul (~3 min)
+uv run python scripts/11_compare_models.py
+uv run python scripts/13_price_response.py      # ~4 min de calcul (cache data/processed/response_dp_*.npz)
+uv run python scripts/12_adjust_forecast.py
+uv run python scripts/14_lp_forecast.py [--years 2027 2028]   # ~2 min sur le Mac de Paul
+```
+
+Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 26/11/2026) : noms de fonctions, de variables, de modules et de scripts, commentaires, docstrings, clés de config, colonnes des données. Le code a été traduit le 26/11/2026 sur la branche `ameliorations-equipe` ; n'écris plus de code en espagnol. Les explications à l'équipe restent en français. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.
 
 ## Format des courbes OMIE (`curva_pbc_AAAAMMDD.1`)
 

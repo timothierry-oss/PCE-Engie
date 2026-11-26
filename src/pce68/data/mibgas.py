@@ -1,15 +1,15 @@
-"""Precio del gas en España: indice diario MIBGAS-ES del mercado organizado de gas (MIBGAS).
+"""Gas price in Spain: daily MIBGAS-ES index of the organised gas market (MIBGAS).
 
-    uv run python scripts/09_descarga_combustibles.py
+    uv run python scripts/09_download_fuels.py
 
-MIBGAS publica un Excel por año, de acceso libre (MIBGAS_Data_AAAA.xlsx, unos 3 MB). La hoja
-"MIBGAS Indexes" trae una fila por dia de entrega ("Delivery day") y varios indices en €/MWh.
+MIBGAS publishes one freely accessible Excel file per year (MIBGAS_Data_YYYY.xlsx, about 3 MB). The sheet
+"MIBGAS Indexes" has one row per delivery day ("Delivery day") and several indices in €/MWh.
 
-Supuestos (revisables):
+Assumptions (open to review):
 
-* Se usa la columna "MIBGAS-ES Index": indice de referencia del gas con entrega en el PVB
-  (red española) para ese dia. El ultimo dia del fichero aun no tiene indice (NaN).
-* El dia de entrega del gas (de 6 h a 6 h) se asigna entero al dia local del mercado electrico.
+* The "MIBGAS-ES Index" column is used: reference index for gas delivered at the PVB (Spanish grid) on
+  that day. The last day of the file has no index yet (NaN).
+* The gas delivery day (6 am to 6 am) is assigned as a whole to the local day of the power market.
 """
 
 from __future__ import annotations
@@ -18,19 +18,19 @@ import io
 
 import pandas as pd
 
-URL = "https://www.mibgas.es/en/file-access/MIBGAS_Data_{anio}.xlsx?path=AGNO_{anio}/XLS"
-HOJA = "MIBGAS Indexes"
-COLUMNA = "MIBGAS-ES Index"
+URL = "https://www.mibgas.es/en/file-access/MIBGAS_Data_{year}.xlsx?path=AGNO_{year}/XLS"
+SHEET = "MIBGAS Indexes"
+COLUMN = "MIBGAS-ES Index"
 
 
-def leer_indices(contenido: bytes) -> pd.DataFrame:
-    """Excel anual de MIBGAS -> columnas dia (date) y gas_mibgas_es (€/MWh), sin dias vacios."""
-    df = pd.read_excel(io.BytesIO(contenido), sheet_name=HOJA)
-    col = [c for c in df.columns if str(c).replace("\n", " ").startswith(COLUMNA)]
+def read_indices(content: bytes) -> pd.DataFrame:
+    """Yearly MIBGAS Excel -> columns day (date) and gas_mibgas_es (€/MWh), without empty days."""
+    df = pd.read_excel(io.BytesIO(content), sheet_name=SHEET)
+    col = [c for c in df.columns if str(c).replace("\n", " ").startswith(COLUMN)]
     if not col:
-        raise ValueError(f"la hoja {HOJA!r} no tiene la columna {COLUMNA!r}: {list(df.columns)}")
+        raise ValueError(f"sheet {SHEET!r} has no column {COLUMN!r}: {list(df.columns)}")
     out = pd.DataFrame({
-        "dia": pd.to_datetime(df.iloc[:, 0], errors="coerce").dt.date,
+        "day": pd.to_datetime(df.iloc[:, 0], errors="coerce").dt.date,
         "gas_mibgas_es": pd.to_numeric(df[col[0]], errors="coerce"),
     }).dropna()
-    return out.drop_duplicates("dia").sort_values("dia", ignore_index=True)
+    return out.drop_duplicates("day").sort_values("day", ignore_index=True)

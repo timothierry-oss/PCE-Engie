@@ -1,22 +1,18 @@
-"""Arbitraje de una bateria en el mercado diario, como precio aceptante.
+"""Arbitrage of a battery on the day-ahead market, as a price taker.
 
-Supuestos (todos revisables, estan aqui y no repartidos por el codigo):
+Assumptions (all open to review, gathered here rather than spread through the code):
 
-* 1 MW de potencia; el ingreso sale en €/MW y escala linealmente.
-* Precio aceptante: la bateria no mueve el precio. Con 0,1 GW instalados hoy
-  es razonable; con los 17 GW del PNIEC a 2030 no lo sera, y el ingreso de
-  esta simulacion sera un techo.
-* Prevision perfecta de los precios del dia (se conocen tras la casacion, a las
-  13:00 de D-1). Otro techo: en la realidad se oferta sin conocerlos.
-* Como mucho un ciclo completo al dia, cargando antes de descargar. Con 2 h de
-  duracion y la curva del pato española (valle solar, pico de tarde) casi todo
-  el valor esta en ese ciclo.
-* Eficiencia de ida y vuelta aplicada en la carga: para descargar E MWh hay
-  que comprar E/eficiencia MWh, siempre a 1 MW como maximo.
-* Tope de ciclos anual: si el año tiene mas dias rentables que ciclos
-  permitidos, se quedan los mejores dias.
-* Solo energia del diario. Sin servicios de ajuste, sin degradacion, sin
-  peajes ni costes de operacion.
+* 1 MW of power; revenue is in €/MW and scales linearly.
+* Price taker: the battery does not move the price. Reasonable with 0.1 GW installed today; not with the
+  17 GW of the PNIEC for 2030, where the revenue of this simulation is a ceiling.
+* Perfect foresight of the day's prices (known after clearing, at 13:00 on D-1). Another ceiling: in
+  reality bids are placed without knowing them.
+* At most one full cycle per day, charging before discharging. With 2 h of duration and the Spanish duck
+  curve (solar trough, evening peak) almost all the value is in that cycle.
+* Round-trip efficiency applied on charging: discharging E MWh requires buying E/efficiency MWh, always at
+  1 MW at most.
+* Yearly cycle cap: if the year has more profitable days than allowed cycles, the best days are kept.
+* Day-ahead energy only. No balancing services, no degradation, no grid fees or operating costs.
 """
 
 from __future__ import annotations
@@ -31,66 +27,66 @@ TZ = "Europe/Madrid"
 
 @dataclass(frozen=True)
 class Battery:
-    duracion_horas: float
-    eficiencia_ida_vuelta: float
-    ciclos_maximos_anuales: int
+    duration_hours: float
+    round_trip_efficiency: float
+    max_cycles_per_year: int
 
     def __post_init__(self) -> None:
-        if not 0 < self.eficiencia_ida_vuelta <= 1:
-            raise ValueError("eficiencia_ida_vuelta debe estar en (0, 1]")
-        if self.duracion_horas <= 0:
-            raise ValueError("duracion_horas debe ser positiva")
+        if not 0 < self.round_trip_efficiency <= 1:
+            raise ValueError("round_trip_efficiency must be in (0, 1]")
+        if self.duration_hours <= 0:
+            raise ValueError("duration_hours must be positive")
 
 
-def _coste_extremo(p: np.ndarray, h: np.ndarray, energia: float, caros: bool) -> float:
-    """€ de mover `energia` MWh a 1 MW en los periodos mas caros (o baratos). NaN si no cabe."""
-    if h.sum() < energia - 1e-9:
+def _extreme_cost(p: np.ndarray, h: np.ndarray, energy: float, expensive: bool) -> float:
+    """€ of moving `energy` MWh at 1 MW in the most expensive (or cheapest) periods. NaN if it cannot."""
+    if h.sum() < energy - 1e-9:
         return np.nan
-    orden = np.argsort(-p if caros else p, kind="stable")
-    p, h = p[orden], h[orden]
-    tomado = np.clip(energia - (np.cumsum(h) - h), 0, h)
-    return float((p * tomado).sum())
+    order = np.argsort(-p if expensive else p, kind="stable")
+    p, h = p[order], h[order]
+    taken = np.clip(energy - (np.cumsum(h) - h), 0, h)
+    return float((p * taken).sum())
 
 
-def ciclo_optimo(p: np.ndarray, h: np.ndarray, bat: Battery) -> float:
-    """Mejor margen (€/MW) de un ciclo en un dia: carga en [0, k), descarga en [k, n).
+def optimal_cycle(p: np.ndarray, h: np.ndarray, bat: Battery) -> float:
+    """Best margin (€/MW) of one cycle in a day: charge in [0, k), discharge in [k, n).
 
-    Para cada corte k se compra en los periodos mas baratos antes de k y se
-    vende en los mas caros desde k. Es exacto para un ciclo con carga y
-    descarga a potencia nominal. Devuelve 0 si ningun ciclo gana dinero.
+    For each cut k, energy is bought in the cheapest periods before k and sold in the most expensive ones from
+    k on. It is exact for one cycle with charging and discharging at rated power. Returns 0 if no cycle makes
+    money.
     """
-    e_venta = bat.duracion_horas
-    e_compra = e_venta / bat.eficiencia_ida_vuelta
-    mejor = 0.0
+    e_sold = bat.duration_hours
+    e_bought = e_sold / bat.round_trip_efficiency
+    best = 0.0
     for k in range(1, len(p)):
-        compra = _coste_extremo(p[:k], h[:k], e_compra, caros=False)
-        if np.isnan(compra):
+        bought = _extreme_cost(p[:k], h[:k], e_bought, expensive=False)
+        if np.isnan(bought):
             continue
-        venta = _coste_extremo(p[k:], h[k:], e_venta, caros=True)
-        if np.isnan(venta):
-            break  # cada k posterior deja aun menos periodos para descargar
-        mejor = max(mejor, venta - compra)
-    return mejor
+        sold = _extreme_cost(p[k:], h[k:], e_sold, expensive=True)
+        if np.isnan(sold):
+            break  # every later k leaves even fewer periods to discharge
+        best = max(best, sold - bought)
+    return best
 
 
-def simulate_price_taker(precios: pd.DataFrame, bat: Battery) -> pd.DataFrame:
-    """Ingreso diario de arbitraje de 1 MW de bateria.
+def simulate_price_taker(prices: pd.DataFrame, bat: Battery) -> pd.DataFrame:
+    """Daily arbitrage revenue of 1 MW of battery.
 
-    `precios` necesita timestamp_utc, precio_es (€/MWh) y resolucion_min.
-    Devuelve una fila por dia local: dia, ingreso_eur_por_mw, ciclos (0 o 1).
+    `prices` needs timestamp_utc, price_es (€/MWh) and resolution_min.
+    Returns one row per local day: day, revenue_eur_per_mw, cycles (0 or 1).
     """
-    dia = precios["timestamp_utc"].dt.tz_convert(TZ).dt.date
-    filas = []
-    for d, g in precios.groupby(dia, sort=True):
+    day = prices["timestamp_utc"].dt.tz_convert(TZ).dt.date
+    rows = []
+    for d, g in prices.groupby(day, sort=True):
         g = g.sort_values("timestamp_utc")
-        margen = ciclo_optimo(g["precio_es"].to_numpy(float), g["resolucion_min"].to_numpy(float) / 60.0, bat)
-        filas.append((d, margen))
-    out = pd.DataFrame(filas, columns=["dia", "ingreso_eur_por_mw"])
-    out["ciclos"] = (out["ingreso_eur_por_mw"] > 0).astype(int)
+        margin = optimal_cycle(g["price_es"].to_numpy(float), g["resolution_min"].to_numpy(float) / 60.0, bat)
+        rows.append((d, margin))
+    out = pd.DataFrame(rows, columns=["day", "revenue_eur_per_mw"])
+    out["cycles"] = (out["revenue_eur_per_mw"] > 0).astype(int)
 
-    # Tope anual: fuera de los mejores dias, la bateria no cicla.
-    anio = pd.to_datetime(out["dia"]).dt.year
-    rango = out.groupby(anio)["ingreso_eur_por_mw"].rank(method="first", ascending=False)
-    fuera = rango > bat.ciclos_maximos_anuales
-    out.loc[fuera, ["ingreso_eur_por_mw", "ciclos"]] = 0
+    # Yearly cap: outside the best days, the battery does not cycle.
+    year = pd.to_datetime(out["day"]).dt.year
+    rank = out.groupby(year)["revenue_eur_per_mw"].rank(method="first", ascending=False)
+    beyond = rank > bat.max_cycles_per_year
+    out.loc[beyond, ["revenue_eur_per_mw", "cycles"]] = 0
     return out

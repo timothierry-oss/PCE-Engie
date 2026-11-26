@@ -1,25 +1,25 @@
-"""LP de baterias en equilibrio con la respuesta del precio, aplicado a la prevision de ENGIE.
+"""Battery LP in equilibrium with the price response, applied to ENGIE's forecast.
 
-    uv run python scripts/14_lp_forecast.py                    # toda la prevision (varios minutos)
-    uv run python scripts/14_lp_forecast.py --anios 2027 2028  # solo algunos años (prueba rapida)
+    uv run python scripts/14_lp_forecast.py                    # the whole forecast (a few minutes)
+    uv run python scripts/14_lp_forecast.py --years 2027 2028  # only some years (quick test)
 
-Combina las dos piezas de scripts/13_respuesta_precio.py: el LP (energia, potencia y ciclos respetados por
-construccion) decide el programa del parque y la respuesta del precio, aprendida de las curvas de OMIE, dice
-cuanto se mueve el precio con ese programa (pce68.dispatch.equilibrio.equilibrio_exacto). Un LP por mes y por
-potencia X (constante en todo el periodo), con la prevision horaria de ENGIE como precio sin baterias p0.
-Correspondencia de columnas y supuestos: cabecera de pce68.modelo.prevision.
+Combines the two pieces of scripts/13_price_response.py: the LP (energy, power and cycles respected by
+construction) decides the fleet's schedule and the price response, learned from OMIE's curves, says how much
+the price moves with that schedule (pce68.dispatch.equilibrium.exact_equilibrium). One LP per month and per
+power X (constant over the whole period), with ENGIE's hourly forecast as the price without batteries p0.
+Column mapping and assumptions: header of pce68.model.forecast.
 
-DATOS CONFIDENCIALES de ENGIE: todo va a data/processed/prevision_lp/ (ignorado por git), nunca a reports/.
-Salidas (textos en ingles):
+CONFIDENTIAL ENGIE DATA: everything goes to data/processed/forecast_lp/ (ignored by git), never to reports/.
+Outputs (texts in English):
 
-    prevision_lp.parquet     por hora: p_engie y, por GW, el precio con baterias y la potencia neta del parque
-    annual_summary.csv       por año y GW: precio, spread 2 h, ingreso precio aceptante e ingreso en
-                             equilibrio, ciclos, brecha; y el modelo anterior (gbm_delta, script 12) si existe
-    monthly_diagnostics.csv  brecha de equilibrio de cada LP
-    coverage.csv             % de horas fuera del dominio de entrenamiento, por año
-    lp_forecast.xlsx         resumen y cobertura
-    lp_spread_revenue.png    spread e ingreso por año
-    lp_profile.png           precio medio por hora del dia en dos años
+    forecast_lp.parquet      per hour: p_engie and, per GW, the price with batteries and the fleet's net power
+    annual_summary.csv       per year and GW: price, 2 h spread, price-taker revenue and equilibrium revenue,
+                             cycles, gap; and the previous model (gbm_delta, script 12) if it exists
+    monthly_diagnostics.csv  equilibrium gap of each LP
+    coverage.csv             % of hours outside the training domain, per year
+    lp_forecast.xlsx         summary and coverage
+    lp_spread_revenue.png    spread and revenue per year
+    lp_profile.png           mean price by hour of the day in two years
 """
 
 from __future__ import annotations
@@ -39,184 +39,186 @@ import yaml
 from openpyxl import Workbook
 
 from pce68.dispatch.battery import Battery
-from pce68.dispatch.equilibrio import equilibrio_exacto, precios_marginales
+from pce68.dispatch.equilibrium import exact_equilibrium, marginal_prices
 from pce68.dispatch.lp import plan_lp
-from pce68.excel import F_NOTA, F_TIT
-from pce68.excel import tabla as tabla_excel
+from pce68.excel import F_NOTE, F_TITLE
+from pce68.excel import table as excel_table
 from pce68.features.metrics import daily_spread
-from pce68.modelo.impacto import variables
-from pce68.modelo.prevision import (
+from pce68.model.forecast import (
+    REAL_VARIABLES,
     TZ,
-    VARIABLES_REALES,
-    a_cuartos,
-    a_horario,
-    a_horas,
-    cobertura,
-    lee_prevision,
-    referencia_entrenamiento,
-    supuestos_fijos,
+    coverage,
+    fixed_assumptions,
+    read_forecast,
+    to_hourly,
+    to_hours,
+    to_quarter_hours,
+    training_reference,
 )
+from pce68.model.impact import variables
 
 ROOT = Path(__file__).resolve().parents[1]
-TINTA, TINTA_2, GRIS = "#0b0b0b", "#52514e", "#898781"
-AZULES = {5: "#8ab6ea", 10: "#4b8fdd", 17: "#1f5fae"}  # magnitud (GW): una sola tonalidad, claro -> oscuro
-NARANJA = "#eb6834"
+INK, INK_2, GREY = "#0b0b0b", "#52514e", "#898781"
+BLUES = {5: "#8ab6ea", 10: "#4b8fdd", 17: "#1f5fae"}  # magnitude (GW): a single hue, light -> dark
+ORANGE = "#eb6834"
+PROFILE_YEARS = (2028, 2035)
+PROGRESS_EVERY_MONTHS = 12
 
 
-def estilo(ax) -> None:
+def style(ax) -> None:
     ax.grid(axis="y", color="#e6e5e0", linewidth=0.8)
-    for lado in ("top", "right"):
-        ax.spines[lado].set_visible(False)
-    for lado in ("left", "bottom"):
-        ax.spines[lado].set_color(GRIS)
-    ax.tick_params(colors=TINTA_2, labelsize=9)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(GREY)
+    ax.tick_params(colors=INK_2, labelsize=9)
 
 
-def spread_anual(ts: pd.Series, precio, horas: float) -> pd.Series:
-    """Spread diario medio de cada año local (precios horarios)."""
-    d = daily_spread(pd.DataFrame({"timestamp_utc": ts, "precio_es": np.asarray(precio),
-                                   "resolucion_min": 60}), horas)
-    return d.groupby(pd.to_datetime(d["dia_local"]).dt.year)[d.columns[1]].mean()
+def yearly_spread(ts: pd.Series, price, hours: float) -> pd.Series:
+    """Mean daily spread of each local year (hourly prices)."""
+    d = daily_spread(pd.DataFrame({"timestamp_utc": ts, "price_es": np.asarray(price),
+                                   "resolution_min": 60}), hours)
+    return d.groupby(pd.to_datetime(d["local_day"]).dt.year)[d.columns[1]].mean()
 
 
-def corre(z: pd.DataFrame, resp, gws: list[int], paso_mw: float, bat: Battery, sim: dict):
-    """Un LP de equilibrio por mes y GW: (potencia neta, precio, brechas mensuales, plan precio aceptante)."""
+def run(z: pd.DataFrame, resp, gws: list[int], step_mw: float, bat: Battery, sim: dict):
+    """One equilibrium LP per month and GW: (net power, price, monthly gaps, price-taker plan)."""
     p0, h = z["p0"].to_numpy(float), np.ones(len(z))
     local = z["timestamp_utc"].dt.tz_convert(TZ)
-    mes, dia = local.dt.strftime("%Y-%m").to_numpy(), local.dt.date.to_numpy()
-    kmax = int(round(max(gws) * 1000 / paso_mw))
-    medios = (np.arange(kmax) + 0.5) * paso_mw
+    month, day = local.dt.strftime("%Y-%m").to_numpy(), local.dt.date.to_numpy()
+    kmax = int(round(max(gws) * 1000 / step_mw))
+    midpoints = (np.arange(kmax) + 0.5) * step_mw
     d = {g: np.zeros(len(z)) for g in gws}
-    precio = {g: np.empty(len(z)) for g in gws}
-    pt = np.zeros(len(z))  # plan de 1 MW precio aceptante a p0 (margen por mes, repartido en el mes)
-    filas = []
-    borde, pen = float(sim["carga_bordes"]), float(sim["penalizacion_eur_mwh"])
-    meses = list(pd.unique(mes))
+    price = {g: np.empty(len(z)) for g in gws}
+    pt = np.zeros(len(z))  # plan of 1 MW price taker at p0 (margin per month, spread over the month)
+    rows = []
+    boundary, pen = float(sim["boundary_charge"]), float(sim["penalty_eur_mwh"])
+    months = list(pd.unique(month))
     t0 = time.perf_counter()
-    for k, m in enumerate(meses, 1):
-        idx = np.flatnonzero(mes == m)
-        ndias = len(set(dia[idx]))
-        ciclos = bat.ciclos_maximos_anuales * ndias / 365
-        ev = resp.evaluador(z.iloc[idx])
-        pc_all, pd_all = precios_marginales(p0[idx], ev, medios)
-        margen_pt, perfil_pt, _ = plan_lp(p0[idx], h[idx], bat, ciclos, borde, pen)
-        pt[idx] = perfil_pt
+    for k, m in enumerate(months, 1):
+        idx = np.flatnonzero(month == m)
+        ndays = len(set(day[idx]))
+        cycles = bat.max_cycles_per_year * ndays / 365
+        ev = resp.evaluator(z.iloc[idx])
+        pc_all, pd_all = marginal_prices(p0[idx], ev, midpoints)
+        margin_pt, profile_pt, _ = plan_lp(p0[idx], h[idx], bat, cycles, boundary, pen)
+        pt[idx] = profile_pt
         for g in gws:
-            J = int(round(g * 1000 / paso_mw))
-            anchos = np.full(J, paso_mw)
-            d[g][idx], _ = equilibrio_exacto(p0[idx], h[idx], pc_all[:, :J], pd_all[:, :J], anchos, bat,
-                                             ciclos, borde, pen)
-            precio[g][idx] = p0[idx] + ev(d[g][idx])
-            mejor = g * 1000 * plan_lp(precio[g][idx], h[idx], bat, ciclos, borde, pen)[0]
-            propio = float(-(d[g][idx] * precio[g][idx] * h[idx]).sum())
-            filas.append({"month": m, "gw": g, "equilibrium_gap_pct": 100 * (mejor - propio) / mejor
-                          if mejor > 1e-9 else 0.0})
-        if k % 12 == 0 or k == len(meses):
-            print(f"  {k}/{len(meses)} meses, {time.perf_counter() - t0:.0f} s", flush=True)
-    return d, precio, pd.DataFrame(filas), pt
+            J = int(round(g * 1000 / step_mw))
+            widths = np.full(J, step_mw)
+            d[g][idx], _ = exact_equilibrium(p0[idx], h[idx], pc_all[:, :J], pd_all[:, :J], widths, bat,
+                                             cycles, boundary, pen)
+            price[g][idx] = p0[idx] + ev(d[g][idx])
+            best = g * 1000 * plan_lp(price[g][idx], h[idx], bat, cycles, boundary, pen)[0]
+            own = float(-(d[g][idx] * price[g][idx] * h[idx]).sum())
+            rows.append({"month": m, "gw": g, "equilibrium_gap_pct": 100 * (best - own) / best
+                         if best > 1e-9 else 0.0})
+        if k % PROGRESS_EVERY_MONTHS == 0 or k == len(months):
+            print(f"  {k}/{len(months)} months, {time.perf_counter() - t0:.0f} s", flush=True)
+    return d, price, pd.DataFrame(rows), pt
 
 
 def main() -> None:
     cfg = yaml.safe_load((ROOT / "config" / "base.yaml").read_text(encoding="utf-8"))
-    pre, rs, sim = cfg["prevision"], cfg["respuesta"], cfg["simulacion_lp"]
+    fc, rs, sim = cfg["forecast"], cfg["response"], cfg["simulation_lp"]
     ap = argparse.ArgumentParser()
-    ap.add_argument("--anios", type=int, nargs="+", help="solo estos años (por defecto, todos)")
+    ap.add_argument("--years", type=int, nargs="+", help="only these years (default: all)")
     args = ap.parse_args()
-    proc = ROOT / cfg["datos"]["processed_dir"]
-    salida = ROOT / "data" / "processed" / "prevision_lp"
-    salida.mkdir(parents=True, exist_ok=True)
-    bat = Battery(**cfg["bateria"])
-    gws = [int(g) for g in pre["gw"]]
-    paso_mw = float(rs["paso_gw"]) * 1000
+    proc = ROOT / cfg["data"]["processed_dir"]
+    out = ROOT / "data" / "processed" / "forecast_lp"
+    out.mkdir(parents=True, exist_ok=True)
+    bat = Battery(**cfg["battery"])
+    gws = [int(g) for g in fc["gw"]]
+    step_mw = float(rs["step_gw"]) * 1000
 
-    paquete = joblib.load(proc / f"respuesta_precio_{pre['respuesta_modelo']}.joblib")
-    resp, fundamentales = paquete["respuesta"], paquete["fundamentales"]
-    desde = pd.Timestamp(pre["respuesta_modelo"][:8], tz="UTC")
-    gas, co2, bombeo = supuestos_fijos(proc, desde, pre["supuestos"])
-    print(f"Supuestos fijos: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, consumo de bombeo {bombeo:.0f} MW")
+    package = joblib.load(proc / f"price_response_{fc['response_model']}.joblib")
+    resp, fundamentals = package["response"], package["fundamentals"]
+    start = pd.Timestamp(fc["response_model"][:8], tz="UTC")
+    gas, co2, pumping = fixed_assumptions(proc, start, fc["assumptions"])
+    print(f"Fixed assumptions: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, pumping consumption {pumping:.0f} MW")
 
-    crudo, avisos = lee_prevision(ROOT / pre["archivo"])
-    for a in avisos:
-        print("  valor reparado:", a)
-    if args.anios:
-        crudo = crudo[crudo["FechaLocal"].dt.year.isin(args.anios)].reset_index(drop=True)
-    h = a_horario(crudo, gas, co2, bombeo)
-    z = variables(h.rename(columns={"p_engie": "p0"}), fundamentales)
-    faltan = set(paquete["columnas"]) - set(z.columns)
-    if faltan:
-        raise SystemExit(f"faltan variables para la respuesta: {sorted(faltan)}")
-    print(f"Prevision: {len(z):,} horas, GW = {gws}, tramos de {paso_mw:.0f} MW", flush=True)
+    raw, warnings = read_forecast(ROOT / fc["file"])
+    for w in warnings:
+        print("  repaired value:", w)
+    if args.years:
+        raw = raw[raw["FechaLocal"].dt.year.isin(args.years)].reset_index(drop=True)
+    h = to_hourly(raw, gas, co2, pumping)
+    z = variables(h.rename(columns={"p_engie": "p0"}), fundamentals)
+    missing = set(package["columns"]) - set(z.columns)
+    if missing:
+        raise SystemExit(f"variables missing for the response: {sorted(missing)}")
+    print(f"Forecast: {len(z):,} hours, GW = {gws}, tranches of {step_mw:.0f} MW", flush=True)
 
-    d, precio, diag, pt = corre(z, resp, gws, paso_mw, bat, sim)
+    d, price, diag, pt = run(z, resp, gws, step_mw, bat, sim)
 
-    horario = pd.DataFrame({"timestamp_utc": z["timestamp_utc"], "p_engie": z["p0"]})
+    hourly = pd.DataFrame({"timestamp_utc": z["timestamp_utc"], "p_engie": z["p0"]})
     for g in gws:
-        horario[f"lp_{g}GW"], horario[f"net_charge_mw_{g}GW"] = precio[g], d[g]
-    horario.to_parquet(salida / "prevision_lp.parquet", index=False)
-    diag.to_csv(salida / "monthly_diagnostics.csv", index=False, float_format="%.2f")
+        hourly[f"lp_{g}GW"], hourly[f"net_charge_mw_{g}GW"] = price[g], d[g]
+    hourly.to_parquet(out / "forecast_lp.parquet", index=False)
+    diag.to_csv(out / "monthly_diagnostics.csv", index=False, float_format="%.2f")
 
-    # modelo anterior (script 12), si esta calculado para los mismos años
-    previo = salida.parent / "prevision_ajustada" / "prevision_ajustada.parquet"
-    comp = horario[["timestamp_utc"]].merge(pd.read_parquet(previo), on="timestamp_utc", how="left") \
-        if previo.exists() else None
+    # previous model (script 12), if computed for the same years
+    previous = out.parent / "forecast_adjusted" / "forecast_adjusted.parquet"
+    comp = hourly[["timestamp_utc"]].merge(pd.read_parquet(previous), on="timestamp_utc", how="left") \
+        if previous.exists() else None
 
-    local = horario["timestamp_utc"].dt.tz_convert(TZ)
-    anio = local.dt.year
-    sp0 = spread_anual(horario["timestamp_utc"], horario["p_engie"], bat.duracion_horas)
-    filas = []
+    local = hourly["timestamp_utc"].dt.tz_convert(TZ)
+    year = local.dt.year
+    sp0 = yearly_spread(hourly["timestamp_utc"], hourly["p_engie"], bat.duration_hours)
+    rows = []
     for g in gws:
-        sp = spread_anual(horario["timestamp_utc"], horario[f"lp_{g}GW"], bat.duracion_horas)
-        sp_prev = (spread_anual(horario["timestamp_utc"], comp[f"gbm_delta_{g}GW"], bat.duracion_horas)
+        sp = yearly_spread(hourly["timestamp_utc"], hourly[f"lp_{g}GW"], bat.duration_hours)
+        sp_prev = (yearly_spread(hourly["timestamp_utc"], comp[f"gbm_delta_{g}GW"], bat.duration_hours)
                    if comp is not None and f"gbm_delta_{g}GW" in comp else None)
-        for a in sorted(anio.unique()):
-            m = (anio == a).to_numpy()
-            dias = local[m].dt.date.nunique()
-            ingreso = float(-(d[g][m] * precio[g][m]).sum()) / (g * 1000) / dias
-            ingreso_pt = float(-(pt[m] * horario.loc[m, "p_engie"].to_numpy()).sum()) / dias
-            meses_a = local[m].dt.strftime("%Y-%m").unique()
-            fila = {"year": a, "gw": g, "price_E": horario.loc[m, "p_engie"].mean(),
-                    "price_lp": horario.loc[m, f"lp_{g}GW"].mean(), "spread_E": sp0[a], "spread_lp": sp[a],
-                    "revenue_price_taker": ingreso_pt, "revenue_equilibrium": ingreso,
-                    "cycles_per_day": float(np.clip(-d[g][m], 0, None).sum() / (g * 1000 * bat.duracion_horas)
-                                            / dias),
-                    "equilibrium_gap_pct_max": float(diag[(diag["gw"] == g) & diag["month"].isin(meses_a)]
-                                                     ["equilibrium_gap_pct"].max())}
+        for a in sorted(year.unique()):
+            m = (year == a).to_numpy()
+            days = local[m].dt.date.nunique()
+            revenue = float(-(d[g][m] * price[g][m]).sum()) / (g * 1000) / days
+            revenue_pt = float(-(pt[m] * hourly.loc[m, "p_engie"].to_numpy()).sum()) / days
+            months_a = local[m].dt.strftime("%Y-%m").unique()
+            row = {"year": a, "gw": g, "price_E": hourly.loc[m, "p_engie"].mean(),
+                   "price_lp": hourly.loc[m, f"lp_{g}GW"].mean(), "spread_E": sp0[a], "spread_lp": sp[a],
+                   "revenue_price_taker": revenue_pt, "revenue_equilibrium": revenue,
+                   "cycles_per_day": float(np.clip(-d[g][m], 0, None).sum() / (g * 1000 * bat.duration_hours)
+                                           / days),
+                   "equilibrium_gap_pct_max": float(diag[(diag["gw"] == g) & diag["month"].isin(months_a)]
+                                                    ["equilibrium_gap_pct"].max())}
             if sp_prev is not None:
-                fila["price_gbm_delta"] = comp.loc[m, f"gbm_delta_{g}GW"].mean()
-                fila["spread_gbm_delta"] = sp_prev[a]
-            filas.append(fila)
-    res = pd.DataFrame(filas)
+                row["price_gbm_delta"] = comp.loc[m, f"gbm_delta_{g}GW"].mean()
+                row["spread_gbm_delta"] = sp_prev[a]
+            rows.append(row)
+    res = pd.DataFrame(rows)
     res["price_change_pct"] = 100 * (res["price_lp"] / res["price_E"] - 1)
     res["spread_change_pct"] = 100 * (res["spread_lp"] / res["spread_E"] - 1)
     res["revenue_vs_price_taker_pct"] = 100 * (res["revenue_equilibrium"] / res["revenue_price_taker"] - 1)
-    ref = referencia_entrenamiento(proc, desde)
-    cob = cobertura(a_horas(a_cuartos(crudo, gas, co2, bombeo), VARIABLES_REALES), ref)
-    res = res.merge(cob[["all_in_range_excl_ccgt_pct"]].reset_index(), on="year", how="left")
-    res.to_csv(salida / "annual_summary.csv", index=False, float_format="%.2f")
-    cob.to_csv(salida / "coverage.csv", float_format="%.1f")
+    ref = training_reference(proc, start)
+    cov = coverage(to_hours(to_quarter_hours(raw, gas, co2, pumping), REAL_VARIABLES), ref)
+    res = res.merge(cov[["all_in_range_excl_ccgt_pct"]].reset_index(), on="year", how="left")
+    res.to_csv(out / "annual_summary.csv", index=False, float_format="%.2f")
+    cov.to_csv(out / "coverage.csv", float_format="%.1f")
 
-    figura_anual(res, gws, salida / "lp_spread_revenue.png")
-    figura_perfil(horario, gws, [a for a in (2028, 2035) if a in set(anio)] or sorted(set(anio))[:1],
-                  comp is not None, salida / "lp_profile.png")
-    nota = ["Derived from the confidential ENGIE base-case forecast: internal use only.",
+    yearly_figure(res, gws, out / "lp_spread_revenue.png")
+    profile_figure(hourly, gws, [a for a in PROFILE_YEARS if a in set(year)] or sorted(set(year))[:1],
+                   comp is not None, out / "lp_profile.png")
+    note = ["Derived from the confidential ENGIE base-case forecast: internal use only.",
             f"Fixed inputs not in the forecast: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
-            f"pumping {bombeo:.0f} MW.",
+            f"pumping {pumping:.0f} MW.",
             "Constant installed power per scenario. Price response learned from OMIE curves "
             "Oct 2025-Nov 2026.",
             "revenue_price_taker = a battery that does not move prices; revenue_equilibrium = prices react."]
     wb = Workbook()
-    for nombre, df in (("Summary", res), ("Coverage", cob.reset_index())):
-        ws = wb.active if nombre == "Summary" else wb.create_sheet(nombre)
-        ws.title = nombre
+    for name, df in (("Summary", res), ("Coverage", cov.reset_index())):
+        ws = wb.active if name == "Summary" else wb.create_sheet(name)
+        ws.title = name
         ws.sheet_view.showGridLines = False
-        ws["A1"], ws["A1"].font = f"ENGIE forecast with BESS in equilibrium: {nombre}", F_TIT
-        for i, txt in enumerate(nota):
-            ws.cell(row=2 + i, column=1, value=txt).font = F_NOTA
-        tabla_excel(ws, 3 + len(nota), df, {c: "0.0" for c in df.columns if df[c].dtype.kind == "f"})
-    wb.save(salida / "lp_forecast.xlsx")
+        ws["A1"], ws["A1"].font = f"ENGIE forecast with BESS in equilibrium: {name}", F_TITLE
+        for i, txt in enumerate(note):
+            ws.cell(row=2 + i, column=1, value=txt).font = F_NOTE
+        excel_table(ws, 3 + len(note), df, {c: "0.0" for c in df.columns if df[c].dtype.kind == "f"})
+    wb.save(out / "lp_forecast.xlsx")
 
     pd.set_option("display.width", 220)
-    print("\nBrecha de equilibrio mensual (%): mediana / maximo por GW")
+    print("\nMonthly equilibrium gap (%): median / max per GW")
     print(diag.groupby("gw")["equilibrium_gap_pct"].agg(["median", "max"]).round(1).to_string())
     g = max(gws)
     cols = ["year", "price_E", "price_lp", "spread_E", "spread_lp", "spread_change_pct",
@@ -224,74 +226,74 @@ def main() -> None:
             "all_in_range_excl_ccgt_pct"]
     print(f"\n{g} GW:")
     print(res[res["gw"] == g][cols].round(1).to_string(index=False))
-    print(f"\nGuardado en {salida.relative_to(ROOT)}/ (ignorado por git)")
+    print(f"\nSaved to {out.relative_to(ROOT)}/ (ignored by git)")
 
 
-def figura_anual(res: pd.DataFrame, gws: list[int], salida: Path) -> None:
-    fig, ejes = plt.subplots(1, 2, figsize=(11.5, 4.4))
+def yearly_figure(res: pd.DataFrame, gws: list[int], out: Path) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
     g0 = res[res["gw"] == gws[0]].set_index("year")
-    ax = ejes[0]
-    ax.plot(g0.index, g0["spread_E"], color=TINTA, linewidth=2.4, label="ENGIE forecast (no extra BESS)")
+    ax = axes[0]
+    ax.plot(g0.index, g0["spread_E"], color=INK, linewidth=2.4, label="ENGIE forecast (no extra BESS)")
     for g in gws:
         s = res[res["gw"] == g].set_index("year")
-        ax.plot(s.index, s["spread_lp"], color=AZULES.get(g, "#4b8fdd"), marker="o", markersize=4,
+        ax.plot(s.index, s["spread_lp"], color=BLUES.get(g, "#4b8fdd"), marker="o", markersize=4,
                 linewidth=1.8, label=f"LP + price response, {g} GW")
     if "spread_gbm_delta" in res:
         s = res[res["gw"] == max(gws)].set_index("year")
-        ax.plot(s.index, s["spread_gbm_delta"], color=NARANJA, linestyle="--", linewidth=1.6,
+        ax.plot(s.index, s["spread_gbm_delta"], color=ORANGE, linestyle="--", linewidth=1.6,
                 label=f"Previous emulator (gbm Δ), {max(gws)} GW")
-    ax.set_title("Mean daily 2 h spread (€/MWh)", loc="left", fontsize=11, color=TINTA)
+    ax.set_title("Mean daily 2 h spread (€/MWh)", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, fontsize=8)
-    estilo(ax)
-    ax = ejes[1]
-    ax.plot(g0.index, g0["revenue_price_taker"], color=TINTA, linewidth=2.4,
+    style(ax)
+    ax = axes[1]
+    ax.plot(g0.index, g0["revenue_price_taker"], color=INK, linewidth=2.4,
             label="Price taker (prices do not react)")
     for g in gws:
         s = res[res["gw"] == g].set_index("year")
-        ax.plot(s.index, s["revenue_equilibrium"], color=AZULES.get(g, "#4b8fdd"), marker="o", markersize=4,
+        ax.plot(s.index, s["revenue_equilibrium"], color=BLUES.get(g, "#4b8fdd"), marker="o", markersize=4,
                 linewidth=1.8, label=f"Equilibrium, {g} GW")
-    ax.set_title("Revenue per MW of battery (€/MW/day)", loc="left", fontsize=11, color=TINTA)
+    ax.set_title("Revenue per MW of battery (€/MW/day)", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, fontsize=8)
-    estilo(ax)
-    for a in ejes:
-        a.set_xlabel("Year", fontsize=9, color=TINTA_2)
+    style(ax)
+    for a in axes:
+        a.set_xlabel("Year", fontsize=9, color=INK_2)
     fig.suptitle("ENGIE base-case forecast with BESS in price equilibrium", x=0.01, ha="left", fontsize=12,
-                 color=TINTA)
+                 color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(salida, dpi=150, facecolor="white")
+    fig.savefig(out, dpi=150, facecolor="white")
     plt.close(fig)
 
 
-def figura_perfil(horario: pd.DataFrame, gws: list[int], anios: list[int], con_previo: bool,
-                  salida: Path) -> None:
+def profile_figure(hourly: pd.DataFrame, gws: list[int], years: list[int], with_previous: bool,
+                   out: Path) -> None:
     g = max(gws)
-    hora = horario["timestamp_utc"].dt.tz_convert(TZ)
-    fig, ejes = plt.subplots(1, len(anios), figsize=(5.6 * len(anios), 4.4), sharey=True, squeeze=False)
-    previo = None
-    if con_previo:
-        ruta = ROOT / "data" / "processed" / "prevision_ajustada" / "prevision_ajustada.parquet"
-        previo = pd.read_parquet(ruta)
-        previo = horario[["timestamp_utc"]].merge(previo, on="timestamp_utc", how="left")
-    for ax, a in zip(ejes[0], anios, strict=True):
-        m = (hora.dt.year == a).to_numpy()
-        def por_hora(x, m=m):
-            return x[m].groupby(hora[m].dt.hour).mean()
+    hour = hourly["timestamp_utc"].dt.tz_convert(TZ)
+    fig, axes = plt.subplots(1, len(years), figsize=(5.6 * len(years), 4.4), sharey=True, squeeze=False)
+    previous = None
+    if with_previous:
+        path = ROOT / "data" / "processed" / "forecast_adjusted" / "forecast_adjusted.parquet"
+        previous = pd.read_parquet(path)
+        previous = hourly[["timestamp_utc"]].merge(previous, on="timestamp_utc", how="left")
+    for ax, a in zip(axes[0], years, strict=True):
+        m = (hour.dt.year == a).to_numpy()
+        def by_hour(x, m=m):
+            return x[m].groupby(hour[m].dt.hour).mean()
 
-        ax.plot(range(24), por_hora(horario["p_engie"]), color=TINTA, linewidth=2.4, label="ENGIE forecast")
-        ax.plot(range(24), por_hora(horario[f"lp_{g}GW"]), color=AZULES.get(g, "#1f5fae"), linewidth=2,
+        ax.plot(range(24), by_hour(hourly["p_engie"]), color=INK, linewidth=2.4, label="ENGIE forecast")
+        ax.plot(range(24), by_hour(hourly[f"lp_{g}GW"]), color=BLUES.get(g, "#1f5fae"), linewidth=2,
                 label=f"LP + price response, {g} GW")
-        if previo is not None and f"gbm_delta_{g}GW" in previo:
-            ax.plot(range(24), por_hora(previo[f"gbm_delta_{g}GW"]), color=NARANJA, linestyle="--",
+        if previous is not None and f"gbm_delta_{g}GW" in previous:
+            ax.plot(range(24), by_hour(previous[f"gbm_delta_{g}GW"]), color=ORANGE, linestyle="--",
                     linewidth=1.6, label=f"Previous emulator (gbm Δ), {g} GW")
-        ax.set_title(str(a), loc="left", fontsize=11, color=TINTA)
+        ax.set_title(str(a), loc="left", fontsize=11, color=INK)
         ax.set_xticks(range(0, 24, 3))
-        ax.set_xlabel("Hour of day (local time)", fontsize=9, color=TINTA_2)
-        estilo(ax)
-    ejes[0][0].set_ylabel("Mean day-ahead price (€/MWh)", fontsize=9, color=TINTA_2)
-    ejes[0][0].legend(frameon=False, fontsize=8)
-    fig.suptitle(f"Mean price by hour with {g} GW of BESS", x=0.01, ha="left", fontsize=12, color=TINTA)
+        ax.set_xlabel("Hour of day (local time)", fontsize=9, color=INK_2)
+        style(ax)
+    axes[0][0].set_ylabel("Mean day-ahead price (€/MWh)", fontsize=9, color=INK_2)
+    axes[0][0].legend(frameon=False, fontsize=8)
+    fig.suptitle(f"Mean price by hour with {g} GW of BESS", x=0.01, ha="left", fontsize=12, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(salida, dpi=150, facecolor="white")
+    fig.savefig(out, dpi=150, facecolor="white")
     plt.close(fig)
 
 

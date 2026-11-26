@@ -70,10 +70,10 @@ def marginalpdbc(price: float) -> str:
     return "MARGINALPDBC;\n" + "".join(f"2025;03;10;{p};{price};{price};\n" for p in range(1, 25)) + "*\n"
 
 
-def test_omie_consolidar_uses_the_highest_version(tmp_path):
-    (tmp_path / omie.nombre_fichero(date(2025, 3, 10), 1)).write_text(marginalpdbc(10.0), encoding="latin-1")
-    (tmp_path / omie.nombre_fichero(date(2025, 3, 10), 2)).write_text(marginalpdbc(20.0), encoding="latin-1")
-    serie = omie.consolidar(tmp_path)
-    assert len(serie) == 24
-    assert (serie["precio_es"] == 20.0).all()
-    assert omie.fichero_local(tmp_path, date(2025, 3, 10)).name == "marginalpdbc_20250310.2"
+def test_omie_consolidate_uses_the_highest_version(tmp_path):
+    (tmp_path / omie.file_name(date(2025, 3, 10), 1)).write_text(marginalpdbc(10.0), encoding="latin-1")
+    (tmp_path / omie.file_name(date(2025, 3, 10), 2)).write_text(marginalpdbc(20.0), encoding="latin-1")
+    series = omie.consolidate(tmp_path)
+    assert len(series) == 24
+    assert (series["price_es"] == 20.0).all()
+    assert omie.local_file(tmp_path, date(2025, 3, 10)).name == "marginalpdbc_20250310.2"

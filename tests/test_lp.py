@@ -3,106 +3,106 @@ from datetime import date
 import numpy as np
 import pytest
 
-from pce68.data.curvas import parsear_curvas, precios, preparar
+from pce68.data.curves import parse_curves, prepare, prices
 from pce68.dispatch.battery import Battery
-from pce68.dispatch.lp import despacho_lp, plan_lp
+from pce68.dispatch.lp import dispatch_lp, plan_lp
 
-BAT = Battery(duracion_horas=2, eficiencia_ida_vuelta=0.85, ciclos_maximos_anuales=365)
-
-
-def _reconstruye_carga(perfil, h, bat, s0):
-    c, d = np.clip(perfil, 0, None), np.clip(-perfil, 0, None)
-    return s0 + np.cumsum(bat.eficiencia_ida_vuelta * c * h - d * h)
+BAT = Battery(duration_hours=2, round_trip_efficiency=0.85, max_cycles_per_year=365)
 
 
-def test_plan_respeta_balance_bordes_limites_y_presupuesto():
+def _rebuild_stored(profile, h, bat, s0):
+    c, d = np.clip(profile, 0, None), np.clip(-profile, 0, None)
+    return s0 + np.cumsum(bat.round_trip_efficiency * c * h - d * h)
+
+
+def test_plan_respects_balance_boundaries_bounds_and_budget():
     rng = np.random.default_rng(0)
-    p = rng.uniform(-20, 250, 192)  # dos dias en cuartos de hora, con algun precio negativo
+    p = rng.uniform(-20, 250, 192)  # two days in quarter-hours, with some negative prices
     h = np.full(192, 0.25)
-    margen, perfil, s = plan_lp(p, h, BAT, ciclos=2)
-    assert margen > 0
-    assert perfil.max() <= 1 + 1e-9 and perfil.min() >= -1 - 1e-9
-    assert s.min() >= -1e-9 and s.max() <= BAT.duracion_horas + 1e-9
-    assert s[-1] == pytest.approx(1.0)  # 50 % de 2 MWh al final
-    # la carga devuelta sale del perfil: no hay carga y descarga a la vez (que el perfil esconderia)
-    np.testing.assert_allclose(_reconstruye_carga(perfil, h, BAT, 1.0), s, atol=1e-6)
-    assert (np.clip(-perfil, 0, None) * h).sum() <= 2 * BAT.duracion_horas + 1e-6
-    assert margen == pytest.approx(-(perfil * p * h).sum())
+    margin, profile, s = plan_lp(p, h, BAT, cycles=2)
+    assert margin > 0
+    assert profile.max() <= 1 + 1e-9 and profile.min() >= -1 - 1e-9
+    assert s.min() >= -1e-9 and s.max() <= BAT.duration_hours + 1e-9
+    assert s[-1] == pytest.approx(1.0)  # 50 % of 2 MWh at the end
+    # the returned stored energy follows from the profile: no simultaneous charge and discharge (hidden by it)
+    np.testing.assert_allclose(_rebuild_stored(profile, h, BAT, 1.0), s, atol=1e-6)
+    assert (np.clip(-profile, 0, None) * h).sum() <= 2 * BAT.duration_hours + 1e-6
+    assert margin == pytest.approx(-(profile * p * h).sum())
 
 
-def test_carga_antes_de_medianoche_y_descarga_el_dia_siguiente():
+def test_charges_before_midnight_and_discharges_the_next_day():
     p = np.full(48, 50.0)
-    p[23], p[31] = 5.0, 120.0  # 23 h del primer dia barata, 7 h del segundo cara
-    margen, perfil, _ = plan_lp(p, np.ones(48), BAT, ciclos=2)
-    assert perfil[23] == pytest.approx(1.0) and perfil[31] == pytest.approx(-1.0)
-    # vende 1 MWh a 120; compra 1 MWh a 5 (guarda 0,85) y repone 0,15 MWh comprando a 50
-    assert margen == pytest.approx(120 - 5 - 50 * 0.15 / 0.85, abs=1e-6)
+    p[23], p[31] = 5.0, 120.0  # 23 h of the first day cheap, 7 h of the second expensive
+    margin, profile, _ = plan_lp(p, np.ones(48), BAT, cycles=2)
+    assert profile[23] == pytest.approx(1.0) and profile[31] == pytest.approx(-1.0)
+    # sells 1 MWh at 120; buys 1 MWh at 5 (stores 0.85) and tops up 0.15 MWh buying at 50
+    assert margin == pytest.approx(120 - 5 - 50 * 0.15 / 0.85, abs=1e-6)
 
 
-def test_el_presupuesto_de_ciclos_limita_la_descarga():
-    p = np.tile([0.0, 100.0], 24)  # precios que invitan a ciclar cada hora
+def test_cycle_budget_limits_discharge():
+    p = np.tile([0.0, 100.0], 24)  # prices that invite cycling every hour
     h = np.ones(48)
-    _, perfil1, _ = plan_lp(p, h, BAT, ciclos=1)
-    _, perfil5, _ = plan_lp(p, h, BAT, ciclos=5)
-    descarga = lambda x: (np.clip(-x, 0, None) * h).sum()  # noqa: E731
-    assert descarga(perfil1) == pytest.approx(BAT.duracion_horas)
-    assert descarga(perfil5) > descarga(perfil1)
+    _, profile1, _ = plan_lp(p, h, BAT, cycles=1)
+    _, profile5, _ = plan_lp(p, h, BAT, cycles=5)
+    discharge = lambda x: (np.clip(-x, 0, None) * h).sum()  # noqa: E731
+    assert discharge(profile1) == pytest.approx(BAT.duration_hours)
+    assert discharge(profile5) > discharge(profile1)
 
 
-def test_con_precios_planos_no_hace_nada():
-    margen, perfil, s = plan_lp(np.full(96, 50.0), np.full(96, 0.25), BAT, ciclos=1)
-    assert margen == pytest.approx(0.0) and not perfil.any()
+def test_flat_prices_do_nothing():
+    margin, profile, s = plan_lp(np.full(96, 50.0), np.full(96, 0.25), BAT, cycles=1)
+    assert margin == pytest.approx(0.0) and not profile.any()
     np.testing.assert_allclose(s, 1.0)
 
 
-# ── Parque sobre unas curvas sinteticas (las de tests/test_flota.py)
+# ── Fleet on synthetic curves (those of tests/test_fleet.py)
 
 
-def curva_pbc(dia: date, demanda_mw: list[float]) -> str:
-    """Un dia de 24 h: oferta en escalones de 1000 MW a 0, 10, 20... €/MWh y demanda inelastica."""
-    cab = f"OMIE;;;{dia:%d/%m/%Y};\n\nPeriodo;Fecha;Pais;Unidad;Tipo;Potencia;Precio;OC;Tipologia;\n"
-    lineas = []
-    for k, dem in enumerate(demanda_mw, start=1):
-        lineas += [f"{k};{dia:%d/%m/%Y};MI;;V;1000,0;{10 * i},00;O;S;" for i in range(10)]
-        lineas.append(f"{k};{dia:%d/%m/%Y};MI;;C;{dem:.1f};4000,00;O;S;".replace(".", ","))
-    return cab + "\n".join(lineas) + "\n"
+def curva_pbc(day: date, demand_mw: list[float]) -> str:
+    """A 24 h day: supply in steps of 1000 MW at 0, 10, 20... €/MWh and inelastic demand."""
+    header = f"OMIE;;;{day:%d/%m/%Y};\n\nPeriodo;Fecha;Pais;Unidad;Tipo;Potencia;Precio;OC;Tipologia;\n"
+    lines = []
+    for k, dem in enumerate(demand_mw, start=1):
+        lines += [f"{k};{day:%d/%m/%Y};MI;;V;1000,0;{10 * i},00;O;S;" for i in range(10)]
+        lines.append(f"{k};{day:%d/%m/%Y};MI;;C;{dem:.1f};4000,00;O;S;".replace(".", ","))
+    return header + "\n".join(lines) + "\n"
 
 
-DEMANDA = [3500.0] * 10 + [1500.0] * 6 + [3500.0] * 3 + [6500.0] * 3 + [3500.0] * 2
+DEMAND = [3500.0] * 10 + [1500.0] * 6 + [3500.0] * 3 + [6500.0] * 3 + [3500.0] * 2
 
 
-def test_despacho_lp_carga_en_el_valle_descarga_en_el_pico():
-    c = parsear_curvas(curva_pbc(date(2025, 5, 15), DEMANDA))
-    base = precios(c)["precio_eur_mwh"].to_numpy()
-    r = despacho_lp(preparar(c), 1000, BAT, paso_mw=250, ciclos=1)
+def test_dispatch_lp_charges_in_the_trough_discharges_at_the_peak():
+    c = parse_curves(curva_pbc(date(2025, 5, 15), DEMAND))
+    base = prices(c)["price_eur_mwh"].to_numpy()
+    r = dispatch_lp(prepare(c), 1000, BAT, step_mw=250, cycles=1)
     d = r["delta_mw"].to_numpy()
-    assert (d[10:16] >= 0).all() and d[10:16].sum() > 0  # carga a mediodia
-    assert d[19:22].sum() < 0  # descarga en el pico
-    assert 0.85 * d[d > 0].sum() == pytest.approx(-d[d < 0].sum())  # bordes iguales: balance cerrado
-    assert r["carga_mwh"].iloc[-1] == pytest.approx(1000 * 2 * 0.5)
-    p = r["precio_eur_mwh"].to_numpy()
+    assert (d[10:16] >= 0).all() and d[10:16].sum() > 0  # charges at midday
+    assert d[19:22].sum() < 0  # discharges at the peak
+    assert 0.85 * d[d > 0].sum() == pytest.approx(-d[d < 0].sum())  # equal boundaries: closed balance
+    assert r["stored_mwh"].iloc[-1] == pytest.approx(1000 * 2 * 0.5)
+    p = r["price_eur_mwh"].to_numpy()
     assert p[19:22].max() <= base[19:22].max() and p[10:16].min() >= base[10:16].min()
-    tramos = r.attrs["tramos"]
-    assert len(tramos) == 4 and tramos["activo"].all()
-    assert r.attrs["planes"].shape == (4, 24)
-    # el recalculo parcial de precios da lo mismo que recalcular todo con el delta final
-    np.testing.assert_array_equal(p, precios(c, r.set_index("timestamp_utc")["delta_mw"])["precio_eur_mwh"])
+    tranches = r.attrs["tranches"]
+    assert len(tranches) == 4 and tranches["active"].all()
+    assert r.attrs["plans"].shape == (4, 24)
+    # the partial recompute of prices gives the same as recomputing everything with the final delta
+    np.testing.assert_array_equal(p, prices(c, r.set_index("timestamp_utc")["delta_mw"])["price_eur_mwh"])
 
 
-def test_despacho_lp_sin_parque_deja_el_precio_base():
-    c = parsear_curvas(curva_pbc(date(2025, 5, 15), DEMANDA))
-    r = despacho_lp(preparar(c), 0, BAT, paso_mw=250, ciclos=1)
+def test_dispatch_lp_without_fleet_leaves_the_base_price():
+    c = parse_curves(curva_pbc(date(2025, 5, 15), DEMAND))
+    r = dispatch_lp(prepare(c), 0, BAT, step_mw=250, cycles=1)
     assert not r["delta_mw"].any()
-    np.testing.assert_array_equal(r["precio_eur_mwh"].to_numpy(), precios(c)["precio_eur_mwh"].to_numpy())
+    np.testing.assert_array_equal(r["price_eur_mwh"].to_numpy(), prices(c)["price_eur_mwh"].to_numpy())
 
 
-def test_fotos_de_un_parque_grande_son_los_parques_pequenos():
-    prep = preparar(parsear_curvas(curva_pbc(date(2025, 5, 15), DEMANDA)))
-    grande = despacho_lp(prep, 1000, BAT, paso_mw=250, ciclos=1, fotos_mw=[500, 1000])
-    pequeno = despacho_lp(prep, 500, BAT, paso_mw=250, ciclos=1)
-    foto = grande.attrs["fotos"][500.0]
-    for col in ("delta_mw", "carga_mwh", "precio_eur_mwh"):
-        np.testing.assert_allclose(foto[col].to_numpy(), pequeno[col].to_numpy())
-        np.testing.assert_allclose(grande.attrs["fotos"][1000.0][col].to_numpy(), grande[col].to_numpy())
+def test_snapshots_of_a_large_fleet_are_the_smaller_fleets():
+    prep = prepare(parse_curves(curva_pbc(date(2025, 5, 15), DEMAND)))
+    large = dispatch_lp(prep, 1000, BAT, step_mw=250, cycles=1, snapshots_mw=[500, 1000])
+    small = dispatch_lp(prep, 500, BAT, step_mw=250, cycles=1)
+    snap = large.attrs["snapshots"][500.0]
+    for col in ("delta_mw", "stored_mwh", "price_eur_mwh"):
+        np.testing.assert_allclose(snap[col].to_numpy(), small[col].to_numpy())
+        np.testing.assert_allclose(large.attrs["snapshots"][1000.0][col].to_numpy(), large[col].to_numpy())
     with pytest.raises(ValueError):
-        despacho_lp(prep, 1000, BAT, paso_mw=250, ciclos=1, fotos_mw=[600])
+        dispatch_lp(prep, 1000, BAT, step_mw=250, cycles=1, snapshots_mw=[600])

@@ -1,16 +1,17 @@
+# Shortcuts for the pipeline (to be completed in phase 4). Same commands as in the README.
 .PHONY: data excel excel-demo test lint
 
 data:
-	uv run python scripts/01_descarga_omie.py
+	uv run python scripts/01_download_omie.py
 
 excel:
-	uv run python scripts/04_exporta_excel.py
+	uv run python scripts/04_export_excel.py
 
 excel-demo:
-	uv run python scripts/04_exporta_excel.py --demo
+	uv run python scripts/04_export_excel.py --demo
 
 test:
-	uv run pytest -q
+	uv run python -m pytest -q
 
 lint:
 	uv run ruff check .
