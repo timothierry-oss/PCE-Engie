@@ -30,3 +30,16 @@ def test_evaluator_learns_the_effect():
     ev = PriceResponse(["a"], max_iter=200, min_samples_leaf=5).fit(Z, levels, dp).evaluator(Z)
     true = Z["a"].to_numpy() * 2000.0
     assert np.abs(ev(np.full(len(Z), 2000.0)) - true).mean() < 0.15 * true.mean()
+
+
+def test_damped_scales_the_response():
+    import pytest
+
+    from pce68.model.response import damped
+
+    ev = lambda d: 0.01 * np.asarray(d)  # noqa: E731
+    assert damped(ev, 1.0) is ev
+    np.testing.assert_allclose(damped(ev, 0.5)(np.array([1000.0, -2000.0])), [5.0, -10.0])
+    np.testing.assert_allclose(damped(ev, 0.0)(np.array([1000.0])), [0.0])
+    with pytest.raises(ValueError):
+        damped(ev, 1.5)

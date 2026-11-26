@@ -23,6 +23,11 @@ Assumptions and limits (open to review):
   z the trees extrapolate flat.
 * The level d is the WHOLE fleet's: batteries are not told apart (all price takers facing the price left by
   the fleet).
+
+Damping factor alpha (`damped`, config response.damping): the learned response g is multiplied by alpha in
+(0, 1]. It stands for the existing flexibility that would react to the batteries and that the curves keep
+fixed (pumped hydro, hydro, curtailment, interconnections): with it, the batteries move the price less.
+alpha = 1 is the curve-based response; 0.75 and 0.5 are a SENSITIVITY, not an estimate of that flexibility.
 """
 
 from __future__ import annotations
@@ -91,3 +96,16 @@ class PriceResponse:
             return G[rows, k] * (1 - w) + G[rows, k + 1] * w
 
         return evaluate
+
+
+def damped(evaluator, alpha: float):
+    """Response `evaluator` scaled by `alpha` in [0, 1] (sensitivity to flexibility left out of the curves).
+
+    alpha = 1 returns the evaluator itself; alpha = 0 is a fleet that does not move prices.
+    """
+    alpha = float(alpha)
+    if not 0 <= alpha <= 1:
+        raise ValueError(f"the damping factor must be in [0, 1], not {alpha}")
+    if alpha == 1:
+        return evaluator
+    return lambda d_mw: alpha * evaluator(d_mw)

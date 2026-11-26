@@ -17,6 +17,9 @@ Outputs (YYYYMMDD = first and last day):
                                          mean y
     reports/grid/grid_*.png              revenue per MW and 2 h spread against the power
     reports/grid/ratio_by_hour_*.png     mean y by hour of the day, one line per power
+    reports/grid/summary_gw_by_month_*.csv   the same per month (the effect varies a lot along the year)
+    reports/grid/summary_gw_by_season_*.csv  the same per meteorological season (DJF, MAM, JJA, SON)
+    reports/grid/grid_by_month_*.png         revenue per MW by month, one line per power
 
 The days at the edges (simulation_lp.boundary_days_dropped) get analysed = False and do not count in the
 summary. Texts of figures and CSV in English, like the deliverable.
@@ -40,7 +43,7 @@ import yaml
 from pce68.data.curves import prepare_days
 from pce68.dispatch.battery import Battery
 from pce68.dispatch.lp import dispatch_lp
-from pce68.features.metrics import daily_spread
+from pce68.features.metrics import daily_spread, fleet_metrics_by, season
 from pce68.units import eur_mw_day_to_keur_mw_year
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +123,38 @@ def summary(panel: pd.DataFrame, bat: Battery, price_taker: float) -> pd.DataFra
     res = pd.DataFrame(rows)
     res.insert(3, "revenue_keur_mw_year", eur_mw_day_to_keur_mw_year(res["revenue_eur_mw_day"]))
     return res
+
+
+def summary_by(panel: pd.DataFrame, bat: Battery, key: str) -> pd.DataFrame:
+    """Per power and month (key="month") or season (key="season"), over the analysed days.
+
+    revenue_vs_smallest_fleet_pct compares each power with the smallest one of the grid in the same group.
+    """
+    a = panel[panel["analysed"]]
+    local = a["timestamp_utc"].dt.tz_convert(TZ)
+    a = a.assign(month=local.dt.strftime("%Y-%m"), season=season(local.dt.month), installed_mw=a["gw"] * 1000)
+    r = fleet_metrics_by(a, ["gw", key], bat.duration_hours)
+    r["revenue_keur_mw_year"] = eur_mw_day_to_keur_mw_year(r["revenue_eur_mw_day"])
+    smallest = r[r["gw"] == r["gw"].min()].set_index(key)["revenue_eur_mw_day"]
+    r["revenue_vs_smallest_fleet_pct"] = 100 * (r["revenue_eur_mw_day"] / r[key].map(smallest) - 1)
+    return r
+
+
+def by_month_figure(by_month: pd.DataFrame, title: str, out: Path) -> None:
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    gws = sorted(by_month["gw"].unique())
+    for g, colour in zip(gws, RAMP[len(RAMP) - len(gws):], strict=True):
+        s = by_month[by_month["gw"] == g]
+        ax.plot(s["month"], s["revenue_eur_mw_day"], color=colour, marker="o", markersize=3, linewidth=1.8,
+                label=f"{g:g} GW")
+    ax.set_title(f"Battery revenue per MW by month (€/MW/day), {title}", loc="left", fontsize=11, color=INK)
+    ax.tick_params(axis="x", rotation=45)
+    ax.legend(frameon=False, fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5), title="Battery fleet",
+              title_fontsize=8)
+    style(ax)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150, facecolor="white")
+    plt.close(fig)
 
 
 def style(ax) -> None:
@@ -208,6 +243,11 @@ def main() -> None:
     title = f"{analysed[0]:%d/%m/%Y}–{analysed[-1]:%d/%m/%Y}"
     grid_figure(res, title, folder / f"grid_{suffix}.png")
     ratio_by_hour_figure(panel, title, folder / f"ratio_by_hour_{suffix}.png")
+    by_month = summary_by(panel, bat, "month")
+    by_month.to_csv(folder / f"summary_gw_by_month_{suffix}.csv", index=False, float_format="%.3f")
+    summary_by(panel, bat, "season").to_csv(folder / f"summary_gw_by_season_{suffix}.csv", index=False,
+                                            float_format="%.3f")
+    by_month_figure(by_month, title, folder / f"grid_by_month_{suffix}.png")
 
     pd.set_option("display.width", 200)
     print(res.round(3).to_string(index=False))

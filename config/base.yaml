@@ -165,6 +165,11 @@ response:
   validation_gw: [2, 5, 10, 17]     # powers compared with the simulator (grid panel)
   step_gw: 0.5                      # width of the power tranches of the equilibrium LP (GW); finer = more exact and slower
   gbm: {max_iter: 300, learning_rate: 0.05, max_leaf_nodes: 31, min_samples_leaf: 200}
+  # Damping factors alpha of the response (scripts/14_lp_forecast.py --damping, pce68.model.response.damped):
+  # the existing flexibility the curves keep fixed (pumped hydro, hydro, curtailment) would absorb part of the
+  # batteries' effect. 1.0 = the curve-based response; 0.75 and 0.5 = SENSITIVITY, not an estimate.
+  damping: [1.0, 0.75, 0.5]
+  damping_gw: [5, 10, 17]           # powers used for the damping runs (keeps them under ~10 min each)
 
 fuels:
   # scripts/09_download_fuels.py: MIBGAS-ES gas (daily, €/MWh) and CO2 (monthly, €/t).

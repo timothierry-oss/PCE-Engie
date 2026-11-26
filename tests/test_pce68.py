@@ -125,3 +125,29 @@ def test_regimes_by_local_date():
     r = summary(df)
     assert r["regime"].tolist() == ["pre_crisis", "gas_crisis", "iberian_exception", "normalisation"]
     assert r.columns.tolist() == ["regime", "periods", "first_day", "last_day", "mean_price", "max_price"]
+
+
+def test_season_of_each_month():
+    from pce68.features.metrics import season
+
+    assert season([12, 1, 2, 3, 6, 9]).tolist() == ["DJF", "DJF", "DJF", "MAM", "JJA", "SON"]
+
+
+def test_fleet_metrics_by_group_with_changing_installed_power():
+    from pce68.features.metrics import fleet_metrics_by
+
+    # two days: 1 MW installed on day 1 (charges 1 h at 0, sells 1 h at 100), 2 MW on day 2 (same plan x 2)
+    df = pd.concat([series("2024-05-01", [0.0] + [50.0] * 22 + [100.0]),
+                    series("2024-05-02", [0.0] + [50.0] * 22 + [100.0])], ignore_index=True)
+    df = df.rename(columns={"price_es": "fleet_price"}).assign(base_price=lambda d: d["fleet_price"])
+    plan = np.r_[1.0, np.zeros(22), -1.0]
+    df["fleet_mw"] = np.r_[plan, 2 * plan]
+    df["installed_mw"] = np.r_[np.ones(24), 2 * np.ones(24)]
+    df["group"] = "all"
+    r = fleet_metrics_by(df, ["group"], 1.0)
+    assert r["days"].iloc[0] == 2
+    # revenue 100 + 200 over 1 + 2 MW-days: 100 €/MW/day
+    assert r["revenue_eur_mw_day"].iloc[0] == pytest.approx(100.0)
+    assert r["spread_1h_base"].iloc[0] == pytest.approx(100.0)
+    by_day = fleet_metrics_by(df.assign(day=df["timestamp_utc"].dt.tz_convert(TZ).dt.day), ["day"], 1.0)
+    np.testing.assert_allclose(by_day["revenue_eur_mw_day"], [100.0, 100.0])
