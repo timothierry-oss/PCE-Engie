@@ -1,6 +1,7 @@
 reports/*.xlsx
 /data/
 /docs/
+/Claude outputs/
 .env
 __pycache__/
 .venv/
