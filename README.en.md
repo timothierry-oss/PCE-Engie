@@ -1,0 +1,80 @@
+# PCE 68 · ENGIE España: battery-driven price cannibalisation in Spain
+
+Projet Commande Entreprise no. 68 (IMT Atlantique, 2026-2027), for the Data, AI & Advanced Analytics team of ENGIE SEM Iberia. French version: [README.md](README.md).
+
+**Question.** How does a large battery deployment change Spanish day-ahead prices (OMIE), and therefore a battery's revenue? The project follows the client's three-stage roadmap:
+1. Simulate the effect of an X GW fleet on OMIE's historical supply and demand curves.
+2. Learn an approximation of that simulator.
+3. Apply the approximation to ENGIE's 2027-2040 price forecast.
+
+## Main assumptions
+
+- **ENGIE's forecast is assumed to contain no batteries.** It is the "0 GW" world, and a scenario of X GW means X GW installed in total in Spain. This is an open question to ENGIE. Our checks of the forecast show a midday surplus that is never given back, and positive prices in those hours after 2030. Both hint at flexible demand already being in the forecast.
+- **Batteries are scheduled by a linear programme (LP)** that respects energy, power and a budget of about one cycle per day. The round-trip efficiency is 0.85 (assumed) and the default duration is 2 h. The LP has perfect foresight of prices over the optimised period, so the revenue is a **ceiling**.
+- **The rest of the market does not react.** Interconnection flows stay fixed, and neither pumped hydro, nor hydro, nor curtailment adjusts to the batteries. The batteries' price effect is therefore probably overestimated.
+- **Gas and the energy mix are not levers of the model.** Changing gas in the explanatory variables does not change ENGIE's forecast price, which already carries ENGIE's own gas assumption. A different gas or mix scenario needs another ENGIE forecast file; several cases are supported (`forecast.cases`).
+- Every parameter lives in `config/base.yaml` or in the header of its module. Missing ones (PNIEC trajectory, battery costs, discount rate…) are `null`, marked "A FOURNIR", and the code then skips the step and says so.
+
+## Reference chain: "route B" (script 14)
+
+| | Route B (reference): `14_lp_forecast.py` | Cross-check: `12_adjust_forecast.py` |
+|---|---|---|
+| Principle | An LP schedules the fleet; a **price response** learned from OMIE curves (`13_price_response.py`) says how much the price moves; the equilibrium is computed. | An **emulator** (gradient boosting, `10_impact_model.py`) predicts the price with X GW directly, as in the client's roadmap. |
+| Battery schedule | Computed and physically consistent: energy, power and cycles respected | None: the emulator does not say when batteries charge |
+| Validation on test months (Aug-Nov 2026), 17 GW, against the curve simulator | Revenue 133.9 vs 144.3 €/MW/day (−7 %), spread 94.0 vs 98.5 €/MWh, price error 8.3 €/MWh | Spread 106.6 vs 98.5 €/MWh, price error 9.7 €/MWh |
+
+Route B is retained for three reasons:
+- it yields a consistent charging and discharging schedule, which is needed to compute a revenue on the forecast;
+- it validates better on history;
+- it handles GW trajectories and battery durations directly.
+
+Script 12 remains a cross-check.
+
+## Set-up (macOS)
+
+```bash
+brew install uv
+echo 'export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"' >> ~/.zshrc   # environment outside the project
+uv sync --all-groups
+uv run python -m pytest -q        # tests (not `uv run pytest`)
+uv run ruff check .               # lint
+```
+
+- **ESIOS token:** one line `ESIOS_TOKEN=...` in `.env` at the project root. The file is git-ignored and must never be committed.
+- **ENGIE forecast:** copy it to `data/forecast_base_case.xlsx` (confidential, git-ignored).
+- **Location:** keep the project outside iCloud-synced folders (Desktop, Documents).
+
+## Running order
+
+Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make test`. Durations were measured on a MacBook M1 (8 GB); details per script are in [fiches/](fiches/README.md) (in French).
+
+| Stage | Command `uv run python scripts/…` | Duration |
+|---|---|---|
+| OMIE prices | `01_download_omie.py` | 11 min the first time |
+| OMIE curves | `02_download_curves.py --start 2025-10-01 --end 2026-11-12 --every 1` | 18 min (8 GB downloaded) |
+| Curve validation | `03_validate_curves.py --day … --csv reports/validation/curve_validation.csv` | seconds |
+| Exploratory outputs | `04_export_excel.py`, `05_simulate_batteries.py`, `06_simulate_lp.py` | seconds to 1 min |
+| ESIOS fundamentals | `07_download_fundamentals.py` | 10 min |
+| Fleet grid (stage 1) | `08_simulate_grid.py`, then with `--start 2025-10-01 --end 2025-12-31` | 2 min + 22 s |
+| Gas and CO2 | `09_download_fuels.py` | 12 s |
+| Emulator (stage 2) | `10_impact_model.py`, then with `--periods 2026-01-01:2026-11-12`; then `11_compare_models.py` | 4.5 + 3 min |
+| Price response and validation | `13_price_response.py` | 1.5 min |
+| Cross-check (stage 3) | `12_adjust_forecast.py` | 80 s |
+| Reference (stage 3) | `14_lp_forecast.py [--scenario grid\|<trajectory>] [--duration 4] [--damping 0.5 --gw 5 10 17]` | 10 min for the 9-GW grid |
+| Profitability | `15_profitability.py [--duration 4]` | seconds |
+
+## Where the outputs are
+
+| Folder | Content | Git |
+|---|---|---|
+| `reports/` (validation, simulation, simulation_lp, grid, model, response) | Outputs of scripts 03 to 13 (public OMIE, ESIOS, MIBGAS data) | versioned, regenerated by the scripts, never edited by hand |
+| `data/processed/forecast_lp/<case>_<duration>h_<scenario>/` | Route B on the ENGIE forecast | **confidential**, ignored |
+| `data/processed/forecast_adjusted/<case>/` | Cross-check on the ENGIE forecast | **confidential**, ignored |
+| `data/processed/profitability/<case>_<duration>h/` | Average and marginal revenue, break-even, NPV | **confidential**, ignored |
+
+## Structure
+
+- `src/pce68/` holds the code: `data/` (OMIE, ESIOS, MIBGAS), `dispatch/` (battery, LP, equilibrium), `model/` (emulator, price response, ENGIE forecast), `scenarios.py`, `economics.py` and `units.py`.
+- Each module starts with a header describing its assumptions.
+- `tests/` holds one test file per module.
+- Old Spanish names: [fiches/glossaire_es_en.md](fiches/glossaire_es_en.md).

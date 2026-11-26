@@ -13,17 +13,21 @@ Ce fichier donne à Claude Code le contexte du projet. Mets-le à jour quand l'�
 
 ## L'utilisateur
 
-Tim, étudiant en première année à IMT Atlantique (Nantes), spécialisation Énergie et Environnement prévue en deuxième année. Il travaille sur un **Mac** (Intel, x86_64) avec VS Code et `uv`. Réponds **en français**, explique les choix et les commandes simplement, et dis clairement ce qui est vérifié et ce qui est supposé.
+L'interlocuteur est **Paul**, chef de projet d'une équipe de 7 élèves ingénieurs (IMT Atlantique). Le dépôt a d'abord été écrit seul par Tim (Mac Intel). Le code doit rester compréhensible et défendable par toute l'équipe : chaque script a une fiche dans `fiches/`. Réponds **en français**, simplement, et dis toujours ce qui est vérifié et ce qui est supposé. Le brief complet de Paul et le plan validé sont dans `Claude outputs/` (non versionné).
 
-## Idée de modélisation en cours
+Échéances : répétition le 11/12/2026, rendu final le 18/12/2026.
 
-Tim veut une première simulation de l'impact des batteries :
+## État de la modélisation (26/11/2026)
 
-1. Prendre les **courbes agrégées d'offre et de demande** de OMIE (mercado diario) comme référence : l'intersection donne le prix de chaque heure.
-2. Modifier ces courbes pour simuler un parc de batteries : **demande supplémentaire** pendant le creux solaire de midi (la batterie charge, E/η pour décharger E) et **offre supplémentaire** pendant le pic du soir (elle décharge).
-3. Recalculer les prix et **tracer les courbes avant/après**. Comparer le spread et le revenu par MW selon la taille du parc (scénarios envisagés : 0, 2, 5, 10 et 17 GW ; 17 GW est le chiffre du PNIEC 2030 cité dans le commentaire de `battery.py`).
-
-Limites à garder en tête : prix aceptante dans `battery.py` (plafond de revenu), prévision parfaite, un cycle par jour, flux d'interconnexion supposés fixes, ni pompage hydraulique ni écrêtement du solaire dans la réponse du marché.
+- **Étape 1** (document client `BESS-cannibalization`) : la grille de parcs de 1 à 17 GW est simulée sur les courbes OMIE (script 08), pour 2026 et pour le T4 2025, avec des synthèses par mois et par saison.
+- **Étape 2** : deux approches.
+  - Les émulateurs du script 10 ; le meilleur est `gbm_delta`.
+  - La **réponse du prix** g(d, z) du script 13, combinée à un LP d'équilibre.
+- **Étape 3** : la **route B** (script 14, LP + réponse du prix) est la **chaîne de référence** ; le script 12 (émulateur) sert de contre-vérification. Justification dans le README.
+- **Hypothèse de base** : la prévision ENGIE est supposée sans batteries (0 GW). C'est une question ouverte à ENGIE (`config` → `forecast.baseline_assumption`).
+- **Scénarios** : grille de GW constants, trajectoires (`forecast.trajectories`, PNIEC à `null`), durées de 2 h et 4 h, amortissement α (`response.damping`, une sensibilité).
+- **Rentabilité** : script 15, avec les revenus moyen et marginal. Coûts, taux, durée de vie et dégradation sont à `null` (A FOURNIR).
+- **Limites** : prévision parfaite (plafond de revenu) ; flux d'interconnexion fixes ; flexibilité existante (pompage, hydraulique, écrêtement) qui ne réagit pas ; gaz et mix contenus dans p^E ; réponse du prix apprise sur octobre 2025 à novembre 2026 seulement.
 
 ## Structure du code
 
@@ -89,9 +93,15 @@ uv run python scripts/08_simulate_grid.py --start 2025-10-01 --end 2025-12-31   
 uv run python scripts/10_impact_model.py                                    # T4 2025 + 2026 (~4 min)
 uv run python scripts/10_impact_model.py --periods 2026-01-01:2026-11-12    # 2026 seul (~3 min)
 uv run python scripts/11_compare_models.py
-uv run python scripts/13_price_response.py      # ~4 min de calcul (cache data/processed/response_dp_*.npz)
-uv run python scripts/12_adjust_forecast.py
-uv run python scripts/14_lp_forecast.py [--years 2027 2028]   # ~2 min sur le Mac de Paul
+uv run python scripts/13_price_response.py      # ~1,5 min (cache data/processed/response_dp_*.npz)
+uv run python scripts/12_adjust_forecast.py [--case base_case]                        # ~80 s
+uv run python scripts/14_lp_forecast.py                                               # grille 1-17 GW, 2 h (~10 min)
+uv run python scripts/14_lp_forecast.py --duration 4                                  # ~11 min
+uv run python scripts/14_lp_forecast.py --scenario illustrative_test                  # trajectoire (~2,5 min)
+uv run python scripts/14_lp_forecast.py --damping 0.5 --gw 5 10 17                    # sensibilité alpha
+uv run python scripts/14_lp_forecast.py --years 2027 2028                             # test rapide
+uv run python scripts/15_profitability.py [--duration 4]                              # rentabilité
+make all | make data | make simulation | make models | make forecast | make test      # raccourcis
 ```
 
 Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 26/11/2026) : noms de fonctions, de variables, de modules et de scripts, commentaires, docstrings, clés de config, colonnes des données. Le code a été traduit le 26/11/2026 sur la branche `ameliorations-equipe` ; n'écris plus de code en espagnol. Les explications à l'équipe restent en français. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.
@@ -101,16 +111,16 @@ Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 
 - Téléchargement : `https://www.omie.es/es/file-download?parents=curva_pbc&filename=curva_pbc_AAAAMMDD.1` ; un fichier par jour, environ 4 Mo en horaire (avant le 01/10/2025) et 18 à 20 Mo en quart d'heure. L'archive en ligne commence le **01/01/2023** (404 sur toute l'année 2022, vérifié le 12/11/2026).
 - CSV en `;`, encodage latin-1, 3 lignes d'en-tête, nombres à l'espagnole (`1.991,1`).
 - Colonnes : période ; date ; pays (`MI`, `ES`, `PT`) ; unité (vide) ; type (`V` vente, `C` achat) ; MW ; €/MWh ; `O` offerte / `C` casée ; typologie.
-- **Période** : un nombre (`1`…`24`) en horaire ; en quart d'heure, une étiquette **`HxQy`** (`H1Q1`…`H24Q4`, `H25Qy` les jours de 25 h), soit la période (x − 1) × 4 + y. Vérifié sur `curva_pbc_20260913.1` ; `curvas.py` gère les deux depuis le 10/11/2026.
+- **Période** : un nombre (`1`…`24`) en horaire ; en quart d'heure, une étiquette **`HxQy`** (`H1Q1`…`H24Q4`, `H25Qy` les jours de 25 h), soit la période (x − 1) × 4 + y. Vérifié sur `curva_pbc_20260913.1` ; `curves.py` gère les deux.
 - Typologie : `S` offre simple ; `C01`, `C02`, `C04` offres complexes ; `Imp XX` / `Exp XX` flux d'interconnexion casés. Leurs MW sont réels (souvent 1000 MW = capacité saturée) : avec eux l'intersection retombe sur le prix publié, et la méthode « solde des volumes casés » donne le même résultat (vérifié le 15/05/2025).
 - Les lignes `C` répètent une partie des lignes `O` : la courbe se construit avec les `O`.
 - **Quand l'Espagne et le Portugal ont le même prix, le fichier ne contient que `MI`. Quand les prix divergent (typiquement 9h à 19h au printemps), il contient des lignes séparées `ES` et `PT`** (vérifié sur la période 12 du 15/05/2025).
 
 ## État de la validation
 
-`curvas.py` utilise la courbe `ES` si elle existe, sinon `MI` (jamais `PT`). Par défaut (`complejas="casadas"`, depuis le 10/11/2026), les offres simples entrent pour tout le volume offert et les offres complexes **seulement pour leur volume casé** (lignes `C` de typologie `C0x`, gardées dans la colonne `casada`). Écart au prix publié (maximum ; périodes à moins de 0,01 €/MWh) :
+`pce68.data.curves` utilise la courbe `ES` si elle existe, sinon `MI` (jamais `PT`). Par défaut (`complex_bids="matched"`), les offres simples entrent pour tout le volume offert, et les offres complexes **seulement pour leur volume casé** (colonne `matched`). Écart au prix publié (maximum ; périodes à moins de 0,01 €/MWh) :
 
-| Jour | `casadas` (défaut) | `no` (ancien défaut) | `ofertadas` |
+| Jour | `matched` (défaut) | `excluded` | `offered` |
 |---|---|---|---|
 | 15/05/2025 (horaire) | 0,98 ; 17/24 | 0,98 ; 17/24 | 31,5 ; 5/24 |
 | 02/09/2026 (quart d'heure) | 1,23 ; 82/96 | 103,3 ; 0/96 | 51,4 ; 1/96 |
@@ -118,29 +128,53 @@ Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 
 
 En quart d'heure, ignorer les offres complexes n'est plus acceptable (jusqu'à 103 €/MWh d'écart).
 
-**Ancien format (jusqu'au 16/03/2025 inclus ; le 01/04/2025 est déjà au nouveau)** : en-tête `Hora`, **pas de colonne typologie**, donc ni offres complexes ni flux identifiables. Jusqu'à 13 GW de vente offerte sous le prix ne sont pas casés (complexes rejetées) : avec toutes les offres `O`, l'intersection tombait 10 à 100 €/MWh sous le prix publié. Depuis le 12/11/2026, `curvas._curva_sin_tipologia` prend le casé dans la zone casée et l'offert au-delà.
+**Ancien format (jusqu'au 16/03/2025 inclus ; le 01/04/2025 est déjà au nouveau)** : en-tête `Hora` et **pas de colonne typologie**. Dans la zone casée, on prend le volume casé ; au-delà, le volume offert (`_curve_without_bid_type`).
 
-Revalidation du 12/11/2026 sur 23 jours, 2023 à 2026, horaire et quart d'heure (`reports/validacion/validacion_curvas.csv`) : écart médian 0 partout ; maximum ≤ 1,7 €/MWh sauf 2,75 (16/03/2025), 4,87 (01/04/2025) et 4,67 (12/08/2026).
+**Validation reproduite le 26/11/2026 sur le Mac de Paul**, à l'identique :
+- `reports/validation/curve_validation.csv` : 24 jours de 2023 à 2026, dont le 18/02/2026 avec 73 quarts d'heure à prix ES et PT séparés (écart maximal 0,84 €/MWh) ;
+- `reports/validation/curve_validation_2026_all_days.csv` : 316 jours, produits par le script 03.
 
-## À faire en priorité
+## Avancement et suite
 
-Faits : correction ES/MI de `curvas.py`, offres complexes au volume casé, format `HxQy`, ancien format sans typologie, revalidation sur 23 jours (12/11/2026), LP 5 GW sur 2026, fondamentaux ESIOS 01/01-12/11/2026, gaz MIBGAS et CO2 2023-2026, grille de parcs 1-17 GW sur 2026 (`08_simula_rejilla.py`).
+Fait le 26/11/2026, sur la branche `ameliorations-equipe`, sans rien pousser :
+- **phase 0** : installation, données et reproductibilité vérifiée ;
+- **traduction du code en anglais**, avec des sorties identiques au bit près ;
+- **phase 1** : route B, trajectoires, grille de 9 GW, durée, cas de prévision ;
+- **phase 2** : rentabilité ;
+- **phase 3** : α et résultats par mois et par saison ;
+- **phase 4** : fiches, README en français et en anglais, Makefile.
 
-Suite (document client `docs/BESS-cannibalization.md`) :
+Il reste :
+1. **Phase 3.3 :** sensibilité de la réponse du prix à la période d'apprentissage. Paul doit d'abord choisir les périodes : celles du script 11 ou deux périodes disjointes.
+2. **Phase 3.4 (option) :** un LP jour par jour (horizon J-1), pour un revenu « réaliste » à côté du plafond.
+3. **Supprimer les fichiers obsolètes de `data/processed/`** (anciens noms espagnols, sorties d'avant la phase 1), avec l'accord de Paul.
 
-1. Seuil du ratio y = p^X / p0 quand p0 est proche de 0 (`rejilla.umbral_ratio_eur_mwh`, 1 €/MWh par défaut) : à discuter avec ENGIE.
-2. Étendre l'historique aux courbes de 2023-2025 (horaire avant le 01/10/2025 : question à poser à ENGIE).
-3. Fondamentaux ESIOS sur 2023-2025 ; vérifier les identifiants ESIOS (« SIN COMPROBAR » dans la config) ; CO2 journalier (EUA) à obtenir.
-4. Étape 2 du document : modèle f(t, X, z) (ridge ou GAM, validation par blocs de jours), puis étape 3 (application à la prévision ENGIE).
-5. Limites à discuter dans le rapport : la flexibilité existante (pompage, hydraulique, écrêtement) ne réagit pas, d'où un effet des batteries surestimé ; flux d'interconnexion fixes ; prévision parfaite.
+Questions ouvertes pour ENGIE :
+- La prévision contient-elle des batteries ?
+- Quelle trajectoire de GW utiliser ?
+- Quels coûts pour une batterie de 2 h et de 4 h ?
+- Peut-on modéliser δ plutôt que y ?
+- D'autres cas de prévision sont-ils disponibles ?
+- Que signifient les anomalies de la prévision (voir `data/processed/controles_prevision.md`) ?
+- Un CO2 journalier (EUA) est-il disponible ?
 
 ## Pièges connus (Mac)
 
-- **Chemin du projet : `/Users/tim/Projets_Claude/ENGIE_68`** (déplacé le 20/11/2026 hors de `~/Documents`, qui est synchronisé par iCloud). Là-bas, macOS « allégeait » des fichiers (drapeau `dataless`, visible avec `ls -lO`), d'où des `TimeoutError: [Errno 60]` ou « Need authenticator » à la lecture. Le nouveau dossier est hors iCloud (0 fichier `dataless` vérifié) ; garde-le hors de `Documents`, `Bureau` et `iCloud Drive`. Le venv reste hors du projet : `export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"` (à mettre dans `~/.zshrc`), puis `uv sync --all-groups`. Le `.venv` du projet ne sert plus.
-- `ModuleNotFoundError: No module named 'pce68'` : sur le Mac de Tim, `.venv/lib/python3.13/site-packages/_editable_impl_pce68.pth` et le dossier `pce68-0.1.0.dist-info` portent le flag macOS `hidden`, que Python 3.13 semble ignorer. Correctif : `chflags -R nohidden .venv`. Contournement : `PYTHONPATH=src uv run ...`. Si le problème revient après un `uv sync`, relancer le correctif.
-- `uv run pytest` peut lancer un `pytest` hors du `.venv` : utiliser `uv run python -m pytest`, après `uv sync --all-groups`.
-- `.vscode/settings.json` contient `"python-envs.defaultEnvManager": "ms-python.python:system"` : dans VS Code, choisir l'interpréteur `.venv/bin/python` (Cmd + Maj + P, « Python: Select Interpreter »).
-- Fermer l'Excel avant de relancer l'export.
+**Mac de Paul (M1, 8 Go, vérifié le 26/11/2026)**
+- **Emplacement :** le Bureau et les Documents étaient synchronisés avec iCloud. Le projet est maintenant dans **`~/Projets/PCE-Engie`**, hors iCloud ; garde-le hors de `Documents`, du Bureau et d'iCloud Drive.
+- **Environnement Python :** l'environnement virtuel est hors du projet (`export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"` dans `~/.zshrc`).
+- **Après un déplacement du dossier :** relancer `uv sync --all-groups --reinstall-package pce68`, car l'installation éditable garde l'ancien chemin.
+- **Mémoire et durées :** 8 Go suffisent. La mémoire maximale mesurée est de 2,9 Go (script 10). Les durées sont dans le README et dans les fiches.
+- **Drapeau macOS `hidden` :** le piège qui touchait le Mac de Tim (voir plus bas) est absent sur celui de Paul.
+
+**Mac de Tim (historique)**
+- Le drapeau `hidden` posé sur `_editable_impl_pce68.pth` provoquait `ModuleNotFoundError: No module named 'pce68'`. Correctif : `chflags -R nohidden` sur l'environnement.
+- Le dossier synchronisé par iCloud provoquait des erreurs `Errno 60`.
+
+**Pour tous**
+- `uv run pytest` peut lancer un `pytest` extérieur à l'environnement : utilise `uv run python -m pytest`.
+- Ferme l'Excel avant de relancer un export.
+- L'extension Python de VS Code modifie `.vscode/settings.json` (`python.terminal.useEnvFile`) : c'est une préférence locale, ne la committe pas.
 
 ## Règles de travail
 
@@ -148,4 +182,8 @@ Suite (document client `docs/BESS-cannibalization.md`) :
 - Le token ESIOS est dans `.env` (racine du projet, ignoré par git) : il peut y rester, mais **ne le commite jamais** (avant un commit, vérifier avec `git status` que `.env` n'y figure pas).
 - Les documents de référence (slides du client, PDF sur la crise du 28/04/2025, courbe en canard, etc.) peuvent être placés dans `docs/` pour lecture, sans les commiter.
 - Avant de modifier un fichier, dis ce que tu vas changer. N'écrase pas `reports/*.xlsx` à la main : ils sont régénérés par le script.
-- Pas de résultat inventé : si une donnée manque, demande-la ou indique que c'est une hypothèse.
+- Pas de résultat inventé : si une donnée manque, demande-la ou indique que c'est une hypothèse. Tout paramètre manquant va dans la config à `null` avec `# A FOURNIR (ENGIE ou source publiée)`, et le code s'arrête ou saute l'étape en le disant.
+- Travaille sur la branche `ameliorations-equipe`, avec de petits commits. **Ne pousse jamais sans l'accord de Paul.**
+- **Aucun chiffre tiré de la prévision ENGIE** dans un fichier versionné (README, fiches, CLAUDE.md, config) ni dans un message de commit. Les chiffres tirés des données publiques (OMIE, ESIOS) sont permis.
+- Demande l'accord de Paul avant : un téléchargement de plusieurs Go, une suppression de fichier, un changement de méthode sur une partie validée, un calcul de plus de 30 minutes.
+- Lance `uv run python -m pytest -q` et `uv run ruff check .` avant chaque commit.

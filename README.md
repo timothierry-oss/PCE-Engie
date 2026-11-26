@@ -7,7 +7,7 @@ Projet Commande Entreprise n° 68 (IMT Atlantique, 2026-2027), pour l'équipe Da
 2. Apprendre une approximation de ce simulateur.
 3. Appliquer cette approximation à la prévision de prix d'ENGIE pour 2027-2040.
 
-Le code est en anglais. Les anciens noms espagnols sont listés dans [fiches/glossaire_es_en.md](fiches/glossaire_es_en.md).
+Le code est en anglais. Les anciens noms espagnols sont listés dans [fiches/glossaire_es_en.md](fiches/glossaire_es_en.md). Version anglaise : [README.en.md](README.en.md). Une fiche par script : [fiches/](fiches/README.md).
 
 ## Hypothèses principales
 
@@ -50,7 +50,7 @@ uv run ruff check .               # lint
 
 ## Ordre de lancement
 
-Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
+Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make test`). Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
 
 | Étape | Commande `uv run python scripts/…` | Durée |
 |---|---|---|
@@ -66,8 +66,8 @@ Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
 | Émulateur (étape 2) | `10_impact_model.py` puis `10_impact_model.py --periods 2026-01-01:2026-11-12` | 4,5 min + 3 min |
 | Comparaison des émulateurs | `11_compare_models.py` | 7 s |
 | Réponse du prix et validation | `13_price_response.py` | 1,5 min (puis cache) |
-| Contre-vérification (étape 3) | `12_adjust_forecast.py [--case base_case]` | voir `data/logs/` |
-| Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--case …]` | environ 9 min pour la grille de 9 GW sur 14 ans |
+| Contre-vérification (étape 3) | `12_adjust_forecast.py [--case base_case]` | 80 s |
+| Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--damping 0.5 --gw 5 10 17] [--case …]` | 10 min pour la grille de 9 GW en 2 h, 11 min en 4 h |
 | Rentabilité | `15_profitability.py [--duration 4]` | quelques secondes |
 
 Le script 14 accepte trois options :
