@@ -19,15 +19,15 @@ from pathlib import Path
 import pandas as pd
 
 from pce68.data import omie
-from pce68.data.curvas import nombre_fichero, parsear_curvas, precios
+from pce68.data.curvas import fichero_local, parsear_curvas, precios
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def cargar_curvas(dia: date) -> pd.DataFrame:
-    crudo = ROOT / "data" / "raw" / "curva_pbc" / nombre_fichero(dia)
+    crudo = fichero_local(ROOT / "data" / "raw" / "curva_pbc", dia)
     procesado = ROOT / "data" / "processed" / "curvas" / f"curvas_{dia:%Y%m%d}.parquet"
-    if crudo.exists():
+    if crudo is not None:
         return parsear_curvas(crudo.read_bytes().decode("latin-1"))
     if procesado.exists():
         return pd.read_parquet(procesado)
@@ -36,9 +36,9 @@ def cargar_curvas(dia: date) -> pd.DataFrame:
 
 def compara(dia: date) -> pd.DataFrame:
     """Precio publicado y cruce de las curvas en cada periodo de `dia`, con los tres modos."""
-    ruta_omie = ROOT / "data" / "raw" / "omie" / omie.nombre_fichero(dia)
-    if not ruta_omie.exists():
-        raise SystemExit(f"No esta {ruta_omie}: ejecuta antes scripts/01_descarga_omie.py")
+    ruta_omie = omie.fichero_local(ROOT / "data" / "raw" / "omie", dia)
+    if ruta_omie is None:
+        raise SystemExit(f"No esta el marginalpdbc de {dia}: ejecuta antes scripts/01_descarga_omie.py")
     publicado = omie.parsear(ruta_omie.read_text(encoding="latin-1"))
     publicado = publicado[["timestamp_utc", "precio_es", "precio_pt"]]
 

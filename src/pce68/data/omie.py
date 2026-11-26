@@ -14,6 +14,9 @@ El periodo cuenta desde la medianoche local, empezando en 1. Hasta el
 
 La hora UTC se calcula sumando duraciones a la medianoche local, que nunca es
 ambigua, asi los cambios de hora salen bien sin tratarlos aparte.
+
+Un dia corregido por OMIE se publica como .2, .3, ...: ver pce68.data.versions (si
+la .1 no existe se prueban las siguientes; en local se usa la version mas alta).
 """
 
 from __future__ import annotations
@@ -27,18 +30,25 @@ from pathlib import Path
 
 import pandas as pd
 
+from pce68.data import versions
+
 log = logging.getLogger(__name__)
 
 TZ = "Europe/Madrid"
 URL_BASE = "https://www.omie.es/es/file-download?parents=marginalpdbc&filename="
-URL = URL_BASE + "marginalpdbc_{:%Y%m%d}.1"
+URL = URL_BASE + "marginalpdbc_{dia:%Y%m%d}.{version}"
 # OMIE solo sirve dia a dia los ficheros recientes; los años cerrados los agrupa
-# en un zip anual con los mismos marginalpdbc_AAAAMMDD.1 dentro.
+# en un zip anual con los mismos marginalpdbc_AAAAMMDD.N dentro.
 URL_ANUAL = URL_BASE + "marginalpdbc_{}.zip"
 
 
-def nombre_fichero(dia: date) -> str:
-    return f"marginalpdbc_{dia:%Y%m%d}.1"
+def nombre_fichero(dia: date, version: int = 1) -> str:
+    return f"marginalpdbc_{dia:%Y%m%d}.{version}"
+
+
+def fichero_local(carpeta: Path, dia: date) -> Path | None:
+    """marginalpdbc del dia en `carpeta`, en su version mas alta, o None si no esta."""
+    return versions.latest(carpeta, f"marginalpdbc_{dia:%Y%m%d}")
 
 
 def parsear(texto: str) -> pd.DataFrame:
@@ -85,7 +95,7 @@ def _descargar_anual(s, anio: int, destino: Path) -> int:
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
         for nombre in z.namelist():
             base = Path(nombre).name
-            if base.startswith("marginalpdbc_") and base.endswith(".1"):
+            if base.startswith("marginalpdbc_") and versions.version(Path(base)) is not None:
                 (destino / base).write_bytes(z.read(nombre))
                 n += 1
     return n
@@ -94,8 +104,9 @@ def _descargar_anual(s, anio: int, destino: Path) -> int:
 def descargar(dias: list[date], destino: Path, pausa_s: float = 0.2) -> list[date]:
     """Descarga los ficheros que falten en `destino`. Devuelve los dias que fallaron.
 
-    Primero prueba el fichero diario; si OMIE ya no lo sirve suelto (años
-    antiguos), prueba una vez el zip anual de ese año.
+    Primero prueba el fichero diario (la .1 o, si ya no existe, la version corregida:
+    pce68.data.versions); si OMIE ya no lo sirve suelto (años antiguos), prueba una
+    vez el zip anual de ese año.
     """
     import requests
 
@@ -104,14 +115,14 @@ def descargar(dias: list[date], destino: Path, pausa_s: float = 0.2) -> list[dat
     anios_probados: set[int] = set()
     with requests.Session() as s:
         for dia in dias:
-            ruta = destino / nombre_fichero(dia)
-            if ruta.exists() and ruta.stat().st_size > 0:
+            if fichero_local(destino, dia) is not None:
                 continue
             try:
-                r = s.get(URL.format(dia), timeout=30)
-                r.raise_for_status()
+                r, version = versions.download(s, lambda v, dia=dia: URL.format(dia=dia, version=v), 30)
                 parsear(r.text)  # no guardar paginas de error con nombre de fichero valido
-                ruta.write_text(r.text, encoding="latin-1")
+                (destino / nombre_fichero(dia, version)).write_text(r.text, encoding="latin-1")
+                if version > 1:
+                    log.info("%s: version %d (la .1 ya no existe)", dia, version)
                 time.sleep(pausa_s)
                 continue
             except Exception as e:  # noqa: BLE001 - se informa y se sigue con el resto
@@ -123,7 +134,7 @@ def descargar(dias: list[date], destino: Path, pausa_s: float = 0.2) -> list[dat
                     log.info("%d: zip anual con %d dias", dia.year, n)
                 except Exception as e:  # noqa: BLE001
                     log.warning("%d: tampoco hay zip anual (%s)", dia.year, e)
-                if ruta.exists() and ruta.stat().st_size > 0:
+                if fichero_local(destino, dia) is not None:
                     continue
             log.warning("%s: %s", dia, error)
             fallidos.append(dia)
@@ -131,8 +142,13 @@ def descargar(dias: list[date], destino: Path, pausa_s: float = 0.2) -> list[dat
 
 
 def consolidar(origen: Path) -> pd.DataFrame:
-    """Une todos los marginalpdbc de `origen` en una serie ordenada y sin duplicados."""
-    frames = [parsear(f.read_text(encoding="latin-1")) for f in sorted(origen.glob("marginalpdbc_*.1"))]
+    """Une todos los marginalpdbc de `origen` (de cada dia, la version mas alta) en una serie ordenada."""
+    por_dia: dict[str, Path] = {}
+    for f in origen.glob("marginalpdbc_*.*"):
+        v = versions.version(f)
+        if v is not None and (f.stem not in por_dia or v > versions.version(por_dia[f.stem])):
+            por_dia[f.stem] = f
+    frames = [parsear(por_dia[k].read_text(encoding="latin-1")) for k in sorted(por_dia)]
     if not frames:
         raise FileNotFoundError(f"no hay ficheros marginalpdbc en {origen}")
     df = pd.concat(frames, ignore_index=True)

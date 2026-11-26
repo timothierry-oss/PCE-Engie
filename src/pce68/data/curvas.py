@@ -67,15 +67,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from pce68.data import versions
+
 TZ = "Europe/Madrid"
-URL = "https://www.omie.es/es/file-download?parents=curva_pbc&filename=curva_pbc_{:%Y%m%d}.1"
+# un dia corregido se publica como .2, .3...: ver pce68.data.versions
+URL = "https://www.omie.es/es/file-download?parents=curva_pbc&filename=curva_pbc_{dia:%Y%m%d}.{version}"
 PRECIO_MIN = -500.0
 PRECIO_MAX = 4000.0
 _INFINITO = 1e6  # para flujos casados que no dependen del precio
 
 
-def nombre_fichero(dia: date) -> str:
-    return f"curva_pbc_{dia:%Y%m%d}.1"
+def nombre_fichero(dia: date, version: int = 1) -> str:
+    return f"curva_pbc_{dia:%Y%m%d}.{version}"
+
+
+def fichero_local(carpeta: Path, dia: date) -> Path | None:
+    """curva_pbc cruda del dia en `carpeta`, en su version mas alta, o None si no esta."""
+    return versions.latest(carpeta, f"curva_pbc_{dia:%Y%m%d}")
 
 
 def _es_dato(linea: str) -> bool:

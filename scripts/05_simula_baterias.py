@@ -37,7 +37,7 @@ import yaml
 from openpyxl import Workbook
 from openpyxl.chart import LineChart, Reference, ScatterChart, Series
 
-from pce68.data.curvas import PRECIO_MAX, PRECIO_MIN, nombre_fichero, parsear_curvas
+from pce68.data.curvas import PRECIO_MAX, PRECIO_MIN, fichero_local, parsear_curvas
 from pce68.dispatch.battery import Battery
 from pce68.dispatch.flota import ciclo, despacho
 from pce68.excel import F_NOTA, F_TIT, F_TXT
@@ -54,9 +54,9 @@ NARANJA = "#eb6834"
 
 
 def cargar_curvas(dia: date) -> pd.DataFrame:
-    crudo = ROOT / "data" / "raw" / "curva_pbc" / nombre_fichero(dia)
+    crudo = fichero_local(ROOT / "data" / "raw" / "curva_pbc", dia)
     procesado = ROOT / "data" / "processed" / "curvas" / f"curvas_{dia:%Y%m%d}.parquet"
-    if crudo.exists():
+    if crudo is not None:
         return parsear_curvas(crudo.read_bytes().decode("latin-1"))
     if procesado.exists():
         return pd.read_parquet(procesado)

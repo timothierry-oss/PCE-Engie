@@ -18,7 +18,8 @@ from pathlib import Path
 
 import requests
 
-from pce68.data.curvas import URL, nombre_fichero, parsear_curvas
+from pce68.data import versions
+from pce68.data.curvas import URL, fichero_local, nombre_fichero, parsear_curvas
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "curva_pbc"
@@ -27,16 +28,18 @@ MIN_BYTES = 100_000  # una pagina de error pesa mucho menos que una curva real
 
 
 def leer(dia: date, sesion: requests.Session, guardar_raw: bool) -> str:
-    ruta = RAW / nombre_fichero(dia)
-    if ruta.exists() and ruta.stat().st_size > MIN_BYTES:
+    ruta = fichero_local(RAW, dia)
+    if ruta is not None and ruta.stat().st_size > MIN_BYTES:
         return ruta.read_bytes().decode("latin-1")
-    r = sesion.get(URL.format(dia), timeout=120)
-    r.raise_for_status()
+    # la .1 o, si OMIE ya no la sirve, la version corregida (pce68.data.versions)
+    r, version = versions.download(sesion, lambda v: URL.format(dia=dia, version=v), 120)
     if len(r.content) < MIN_BYTES:
         raise ValueError(f"fichero sospechosamente pequeno ({len(r.content)} bytes)")
+    if version > 1:
+        print(f"{dia}: version {version} (la .1 ya no existe)")
     if guardar_raw:
         RAW.mkdir(parents=True, exist_ok=True)
-        ruta.write_bytes(r.content)
+        (RAW / nombre_fichero(dia, version)).write_bytes(r.content)
     return r.content.decode("latin-1")
 
 
