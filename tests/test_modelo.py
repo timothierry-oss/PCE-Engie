@@ -1,3 +1,5 @@
+from datetime import date
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -9,8 +11,10 @@ from pce68.modelo.impacto import (
     RidgeImpacto,
     ajusta_prevision,
     columnas_z,
+    lee_periodos,
     metricas,
     precio_predicho,
+    sufijo_periodos,
     validacion_por_mes,
     variables,
 )
@@ -161,3 +165,18 @@ def test_validacion_y_prevision_con_modelo_delta():
     prev = base(2, "2027-03-01").rename(columns={"p0": "p_engie"})
     r = ajusta_prevision(m, prev, 17.0, FUND)
     assert (r["p_ajustado"] - r["p_engie"]).abs().max() > 0  # hay efecto con 17 GW
+
+
+def test_lee_periodos_y_sufijo():
+    periodos = lee_periodos(["2025-10-01:2025-12-31", "2026-01-01:2026-11-12"])
+    assert periodos == [{"desde": date(2025, 10, 1), "hasta": date(2025, 12, 31)},
+                        {"desde": date(2026, 1, 1), "hasta": date(2026, 11, 12)}]
+    assert sufijo_periodos(periodos) == "20251001_20261112"
+    # mismo sufijo que con las fechas de la config (yaml las lee como date)
+    assert sufijo_periodos([{"desde": date(2026, 1, 1), "hasta": date(2026, 11, 12)}]) == "20260101_20261112"
+
+
+@pytest.mark.parametrize("texto", ["2026-01-01", "2026-01-01:2026-02-01:2026-03-01", "2026-03-01:2026-01-01"])
+def test_lee_periodos_rechaza_formatos_erroneos(texto):
+    with pytest.raises(ValueError):
+        lee_periodos([texto])

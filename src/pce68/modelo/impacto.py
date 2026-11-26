@@ -53,6 +53,30 @@ ESCALA_GW = 10.0
 RENOVABLES = ("eolica", "solar_fv", "solar_termica", "hidraulica")
 
 
+# ── Periodos de entrenamiento
+
+
+def lee_periodos(textos: list[str]) -> list[dict]:
+    """["AAAA-MM-DD:AAAA-MM-DD", ...] -> [{desde, hasta}, ...], como modelo.periodos en la config."""
+    periodos = []
+    for texto in textos:
+        partes = texto.split(":")
+        if len(partes) != 2:
+            raise ValueError(f"periodo {texto!r}: se espera AAAA-MM-DD:AAAA-MM-DD")
+        desde, hasta = (pd.Timestamp(p).date() for p in partes)
+        if hasta < desde:
+            raise ValueError(f"periodo {texto!r}: el final es anterior al inicio")
+        periodos.append({"desde": desde, "hasta": hasta})
+    return periodos
+
+
+def sufijo_periodos(periodos: list[dict]) -> str:
+    """AAAAMMDD_AAAAMMDD: primer desde y ultimo hasta (nombre de las salidas de scripts/10 y 11)."""
+    desde = min(pd.Timestamp(q["desde"]) for q in periodos)
+    hasta = max(pd.Timestamp(q["hasta"]) for q in periodos)
+    return f"{desde:%Y%m%d}_{hasta:%Y%m%d}"
+
+
 # ── Variables
 
 

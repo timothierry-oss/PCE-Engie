@@ -3,6 +3,7 @@
     uv run python scripts/10_modelo_impacto.py                  # parametros: config/base.yaml, modelo
     uv run python scripts/10_modelo_impacto.py --modelos ridge  # solo la regresion ridge (rapido)
     uv run python scripts/10_modelo_impacto.py --objetivos delta  # solo la variante aditiva delta = p^X - p0
+    uv run python scripts/10_modelo_impacto.py --periodos 2026-01-01:2026-11-12  # otro entrenamiento
 
 Necesita el panel de scripts/08_simula_rejilla.py, data/processed/fundamentales.parquet (07) y
 data/processed/combustibles.parquet (09). Modelos y supuestos en pce68.modelo.impacto.
@@ -45,9 +46,11 @@ from pce68.modelo.impacto import (
     RidgeDelta,
     RidgeImpacto,
     columnas_z,
+    lee_periodos,
     metricas,
     por_gw,
     precio_de,
+    sufijo_periodos,
     tabla_aprendizaje,
     validacion_por_mes,
 )
@@ -145,12 +148,20 @@ def main() -> None:
                    help="ninguna = minimos cuadrados en y; p0_cuadrado = pesos p0^2 (error en precio)")
     p.add_argument("--objetivos", nargs="+", default=["ratio", "delta"], choices=["ratio", "delta"],
                    help="ratio = y = p^X / p0 (documento del cliente); delta = p^X - p0 en €/MWh")
+    p.add_argument("--periodos", nargs="+", metavar="DESDE:HASTA",
+                   help="periodos de entrenamiento (AAAA-MM-DD:AAAA-MM-DD), en lugar de modelo.periodos; "
+                        "un panel de scripts/08_simula_rejilla.py por periodo")
     args = p.parse_args()
     bat = Battery(**cfg["bateria"])
-    periodos = mod.get("periodos") or [{"desde": rej["desde"], "hasta": rej["hasta"]}]
+    if args.periodos:
+        periodos = lee_periodos(args.periodos)
+    else:
+        periodos = mod.get("periodos") or [{"desde": rej["desde"], "hasta": rej["hasta"]}]
     desdes = [pd.Timestamp(q["desde"]) for q in periodos]
     hastas = [pd.Timestamp(q["hasta"]) for q in periodos]
-    suf = f"{min(desdes):%Y%m%d}_{max(hastas):%Y%m%d}"
+    suf = sufijo_periodos(periodos)
+    print("Periodos de entrenamiento:",
+          [f"{d:%Y-%m-%d}:{h:%Y-%m-%d}" for d, h in zip(desdes, hastas, strict=True)])
     proc = ROOT / cfg["datos"]["processed_dir"]
     carpeta = ROOT / "reports" / "modelo"
     carpeta.mkdir(parents=True, exist_ok=True)
