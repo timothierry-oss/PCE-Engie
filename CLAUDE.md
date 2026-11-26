@@ -162,7 +162,7 @@ Questions ouvertes pour ENGIE :
 
 **Mac de Paul (M1, 8 Go, vérifié le 26/11/2026)**
 - **Emplacement :** le Bureau et les Documents étaient synchronisés avec iCloud. Le projet est maintenant dans **`~/Projets/PCE-Engie`**, hors iCloud ; garde-le hors de `Documents`, du Bureau et d'iCloud Drive.
-- **Environnement Python :** l'environnement virtuel est hors du projet (`export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"` dans `~/.zshrc`).
+- **Environnement Python :** l'environnement virtuel est hors du projet (`export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"` dans `~/.zshrc`). Le shell de l'outil Bash de Claude Code **ne lit pas** `~/.zshrc` : préfixer chaque commande `uv` par cet export, sinon `uv` crée un `.venv` de 390 Mo dans le projet (ignoré par git, mais inutile).
 - **Après un déplacement du dossier :** relancer `uv sync --all-groups --reinstall-package pce68`, car l'installation éditable garde l'ancien chemin.
 - **Mémoire et durées :** 8 Go suffisent. La mémoire maximale mesurée est de 2,9 Go (script 10). Les durées sont dans le README et dans les fiches.
 - **Drapeau macOS `hidden` :** le piège qui touchait le Mac de Tim (voir plus bas) est absent sur celui de Paul.
