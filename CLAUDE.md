@@ -98,7 +98,7 @@ uv run python scripts/12_ajusta_prevision.py   # prévision ENGIE ajustée (conf
 open reports/analisis_exploratorio.xlsx
 ```
 
-Conventions : code et commentaires en espagnol dans les modules existants (les noms de variables aussi : `precios`, `dia_local`...) ; garde cette langue dans le code, explique en français à Tim. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.
+Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 26/11/2026) : noms de fonctions, de variables, de modules et de scripts, commentaires, docstrings, clés de config, colonnes des données. La traduction de l'ancien code espagnol est en cours sur la branche `ameliorations-equipe` ; n'écris plus de code en espagnol. Les explications à l'équipe restent en français. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.
 
 ## Format des courbes OMIE (`curva_pbc_AAAAMMDD.1`)
 
