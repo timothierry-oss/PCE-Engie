@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
+import pandas as pd
 from scipy import sparse
 from scipy.optimize import linprog
 
@@ -112,6 +113,57 @@ def exact_equilibrium(p0, h, charge_price: np.ndarray, discharge_price: np.ndarr
     d = x.sum(axis=1) - y.sum(axis=1)
     d[np.abs(d) < 1e-9] = 0.0
     return d, float(r.fun)
+
+
+def monthly_equilibrium(p0, h, months, days, evaluator_for, fleets_mw: dict[str, np.ndarray], step_mw: float,
+                        bat: Battery, boundary_charge: float = 0.5, penalty: float = 1e-3, progress=None):
+    """One `exact_equilibrium` LP per month and per fleet (constant power or a trajectory).
+
+    `months`, `days`: month label and local day of each period. `evaluator_for(idx)`: price response for
+    the periods `idx` (called once per month, shared by the fleets). `fleets_mw`: {name: installed MW in each
+    month, in the order of pd.unique(months)}. Cycle budget of each month: max_cycles_per_year * days / 365.
+
+    Returns (results, price_taker, diagnostics):
+    results = {name: (d_mw, price)} per period; price_taker = profile of 1 MW that does not move prices;
+    diagnostics = one row per (month, fleet): installed_mw, revenue_eur (at the final price), best_revenue_eur
+    (best plan at that price), gap_pct and gap_eur_mw_day (how much a MW could still gain by changing plan).
+    """
+    p0, h = np.asarray(p0, float), np.asarray(h, float)
+    months, days = np.asarray(months), np.asarray(days)
+    labels = list(pd.unique(months))
+    for name, mw in fleets_mw.items():
+        if len(mw) != len(labels):
+            raise ValueError(f"fleet {name!r}: {len(mw)} monthly values for {len(labels)} months")
+    results = {name: (np.zeros(len(p0)), p0.copy()) for name in fleets_mw}
+    price_taker = np.zeros(len(p0))
+    rows = []
+    for k, m in enumerate(labels):
+        idx = np.flatnonzero(months == m)
+        ndays = len(set(days[idx]))
+        cycles = bat.max_cycles_per_year * ndays / 365
+        _, price_taker[idx], _ = plan_lp(p0[idx], h[idx], bat, cycles, boundary_charge, penalty)
+        ev = evaluator_for(idx)
+        for name, mw_by_month in fleets_mw.items():
+            mw = float(mw_by_month[k])
+            d, price = results[name]
+            if mw <= 0:
+                rows.append({"month": m, "fleet": name, "installed_mw": 0.0, "revenue_eur": 0.0,
+                             "best_revenue_eur": 0.0, "gap_pct": 0.0, "gap_eur_mw_day": 0.0})
+                continue
+            widths, midpoints = segments(mw, step_mw)
+            pc, pdis = marginal_prices(p0[idx], ev, midpoints)
+            d[idx], _ = exact_equilibrium(p0[idx], h[idx], pc, pdis, widths, bat, cycles, boundary_charge,
+                                          penalty)
+            price[idx] = p0[idx] + ev(d[idx])
+            best = mw * plan_lp(price[idx], h[idx], bat, cycles, boundary_charge, penalty)[0]
+            own = float(-(d[idx] * price[idx] * h[idx]).sum())
+            gap_pct = 100 * (best - own) / best if best > 1e-9 else 0.0
+            rows.append({"month": m, "fleet": name, "installed_mw": mw, "revenue_eur": own,
+                         "best_revenue_eur": best, "gap_pct": gap_pct,
+                         "gap_eur_mw_day": (best - own) / mw / ndays})
+        if progress:
+            progress(k + 1, len(labels))
+    return results, price_taker, pd.DataFrame(rows)
 
 
 def marginal_prices(p0, evaluator, midpoints_mw) -> tuple[np.ndarray, np.ndarray]:

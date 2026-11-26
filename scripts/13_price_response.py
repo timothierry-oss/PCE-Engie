@@ -16,7 +16,8 @@
 Outputs (public OMIE/ESIOS data; texts in English) in reports/response/:
 
     validation_static.csv       error of the effect on the price per power level (test periods)
-    validation_end_to_end.csv   per GW: mean price, 2 h spread, revenue, cycles, price error, gap
+    validation_end_to_end.csv   per GW: mean price, 2 h spread, revenue (€/MW/day, k€/MW/year), cycles,
+                                price error, gap
     validation_gw.png           spread and revenue against the power: simulator, no impact, LP + response,
                                 previous emulator
     data/processed/price_response_*.joblib   final model (script 14)
@@ -43,6 +44,7 @@ from pce68.dispatch.lp import plan_lp
 from pce68.features.metrics import daily_spread
 from pce68.model.impact import TZ, learning_table, z_columns
 from pce68.model.response import PriceResponse, response_table
+from pce68.units import eur_mw_day_to_keur_mw_year
 
 ROOT = Path(__file__).resolve().parents[1]
 INK, INK_2, GREY = "#0b0b0b", "#52514e", "#898781"
@@ -207,6 +209,7 @@ def main() -> None:
         print(f"  {gw} GW done ({time.perf_counter() - t0:.0f} s), largest equilibrium gap "
               f"{100 * max(gaps):.1f} %", flush=True)
     e2e = pd.DataFrame(rows)
+    e2e.insert(5, "revenue_keur_mw_year", eur_mw_day_to_keur_mw_year(e2e["revenue_eur_mw_day"]))
     e2e.to_csv(folder / "validation_end_to_end.csv", index=False, float_format="%.3f")
     pd.set_option("display.width", 220)
     print("\nEnd to end, test months:")
@@ -217,8 +220,10 @@ def main() -> None:
     # --- final model on the whole period
     t0 = time.perf_counter()
     final = PriceResponse(cols, **rs["gbm"]).fit(t, levels, dp)
+    # the response does not depend on the battery duration, but the end-to-end validation above used this one
     joblib.dump({"response": final, "columns": cols, "fundamentals": fundamentals, "period": suffix,
-                 "levels_mw": levels}, proc / f"price_response_{suffix}.joblib")
+                 "levels_mw": levels, "validation_duration_h": bat.duration_hours},
+                proc / f"price_response_{suffix}.joblib")
     print(f"\nFinal model trained and saved ({time.perf_counter() - t0:.0f} s): "
           f"data/processed/price_response_{suffix}.joblib")
 

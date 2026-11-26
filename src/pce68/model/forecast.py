@@ -28,6 +28,14 @@ is averaged back per hour.
 
 Main limit: the forecast leaves the training domain (much more solar and wind, nuclear disappearing). Trees
 extrapolate flat, the ridge linearly: `coverage` measures how many hours fall within the range seen.
+
+Gas and energy mix: the forecast price p^E already carries ENGIE's own gas, CO2 and mix assumptions.
+Changing the gas price in the z variables only changes how strongly the batteries move the price, not p^E
+itself: it is NOT a gas scenario. A different gas or mix scenario needs another ENGIE forecast file (config
+forecast.cases, `select_case`). No mix scenario is invented here.
+
+Baseline (ASSUMPTION, open question to ENGIE): the forecast is assumed to contain no batteries, so it is the
+0 GW world and X GW of a scenario means X GW installed in total (config forecast.baseline_assumption).
 """
 
 from __future__ import annotations
@@ -148,3 +156,16 @@ def fixed_assumptions(proc: Path, start: pd.Timestamp, assumptions: dict) -> tup
     pumping = (a["pumped_consumption_mw"] if a["pumped_consumption_mw"] is not None
                else float(fund.loc[fund["timestamp_utc"] >= start, "pumped_consumption"].median()))
     return float(gas), float(co2), float(pumping)
+
+
+def select_case(forecast_cfg: dict, name: str | None = None) -> dict:
+    """{name, file} of a forecast case from config forecast.cases (the first one if `name` is None)."""
+    cases = forecast_cfg.get("cases") or []
+    if not cases:
+        raise ValueError("config forecast.cases is empty: add {name, file} for the ENGIE forecast")
+    if name is None:
+        return cases[0]
+    for c in cases:
+        if c["name"] == name:
+            return c
+    raise ValueError(f"unknown forecast case {name!r}; known: {[c['name'] for c in cases]}")

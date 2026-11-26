@@ -13,7 +13,8 @@ Outputs (YYYYMMDD = first and last day):
     data/processed/panel_bess_*.parquet  one row per (quarter-hour, gw): base_price (p0), fleet_price (p^X),
                                          fleet_mw, stored_mwh, analysed,
                                          y = p^X / p0 (NaN if |p0| < ratio_threshold_eur_mwh)
-    reports/grid/summary_gw_*.csv        per power: revenue, mean price, 2 h spread, mean y
+    reports/grid/summary_gw_*.csv        per power: revenue (€/MW/day, k€/MW/year), mean price, 2 h spread,
+                                         mean y
     reports/grid/grid_*.png              revenue per MW and 2 h spread against the power
     reports/grid/ratio_by_hour_*.png     mean y by hour of the day, one line per power
 
@@ -40,6 +41,7 @@ from pce68.data.curves import prepare_days
 from pce68.dispatch.battery import Battery
 from pce68.dispatch.lp import dispatch_lp
 from pce68.features.metrics import daily_spread
+from pce68.units import eur_mw_day_to_keur_mw_year
 
 ROOT = Path(__file__).resolve().parents[1]
 TZ = "Europe/Madrid"
@@ -115,7 +117,9 @@ def summary(panel: pd.DataFrame, bat: Battery, price_taker: float) -> pd.DataFra
             "cycles_per_day": discharged / (mw * bat.duration_hours) / days,
             "mean_y": s["y"].mean(), "median_y": s["y"].median(), "share_y_defined": s["y"].notna().mean(),
         })
-    return pd.DataFrame(rows)
+    res = pd.DataFrame(rows)
+    res.insert(3, "revenue_keur_mw_year", eur_mw_day_to_keur_mw_year(res["revenue_eur_mw_day"]))
+    return res
 
 
 def style(ax) -> None:

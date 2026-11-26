@@ -1,47 +1,93 @@
-# ENGIE_68
-Projet de développement pour ENGIE España
-NOUS UTILISONS LES DONNÉES DE LA PLATEFORME OMIE
+# PCE 68 · ENGIE España : cannibalisation des prix par les batteries en Espagne
 
-Analyse du marché journalier espagnol (OMIE) et de la valeur d'arbitrage d'une batterie.
+Projet Commande Entreprise n° 68 (IMT Atlantique, 2026-2027), pour l'équipe Data, AI & Advanced Analytics d'ENGIE SEM Iberia.
 
-## Utilisation
+**Question :** comment un déploiement massif de batteries change-t-il les prix du marché journalier espagnol (OMIE), et donc les revenus d'une batterie ? Le projet suit la feuille de route du client, en trois étapes :
+1. Simuler l'effet d'un parc de X GW sur les courbes d'offre et de demande historiques d'OMIE.
+2. Apprendre une approximation de ce simulateur.
+3. Appliquer cette approximation à la prévision de prix d'ENGIE pour 2027-2040.
+
+Le code est en anglais. Les anciens noms espagnols sont listés dans [fiches/glossaire_es_en.md](fiches/glossaire_es_en.md).
+
+## Hypothèses principales
+
+- **La prévision ENGIE est supposée ne contenir aucune batterie.** Elle représente donc le monde « 0 GW », et un scénario de X GW signifie X GW installés au total en Espagne. C'est une question ouverte posée à ENGIE. Nos contrôles de la prévision montrent un surplus de midi non restitué, et des prix positifs pendant ces heures après 2030. Ce sont des indices d'une demande flexible déjà présente (`data/processed/controles_prevision.md`, local).
+- **Les batteries sont modélisées par un programme linéaire (LP)** qui respecte l'énergie, la puissance et un budget d'environ un cycle par jour. Le rendement aller-retour est de 0,85 (supposé) et la durée de 2 h par défaut. Le LP suppose une prévision parfaite des prix sur la période optimisée : c'est un **plafond** de revenu.
+- **Le reste du marché ne réagit pas aux batteries.** Les flux d'interconnexion restent fixes, et ni le pompage, ni l'hydraulique, ni l'écrêtement ne s'adaptent. L'effet des batteries sur les prix est donc probablement surestimé.
+- **Le gaz et le mix ne sont pas des leviers du modèle.** Changer le prix du gaz dans les variables explicatives ne change pas le prix de la prévision ENGIE, qui contient déjà sa propre hypothèse de gaz. Un autre scénario de gaz ou de mix demande un autre fichier de prévision ENGIE. Le code accepte plusieurs cas (`forecast.cases` dans `config/base.yaml`).
+- Tous les paramètres sont dans `config/base.yaml` ou en tête du module concerné. Ceux qui manquent (trajectoire du PNIEC, coûts d'une batterie, taux d'actualisation…) sont à `null` avec la mention « A FOURNIR », et le code saute alors l'étape en le disant.
+
+## Chaîne de référence : la « route B » (script 14)
+
+Pour appliquer l'effet des batteries à la prévision ENGIE, deux méthodes existent.
+
+| | Route B (référence) : `14_lp_forecast.py` | Contre-vérification : `12_adjust_forecast.py` |
+|---|---|---|
+| Principe | Un LP planifie le parc ; une **réponse du prix** apprise sur les courbes OMIE (`13_price_response.py`) dit de combien le prix bouge ; on cherche l'équilibre. | Un **émulateur** (gradient boosting, `10_impact_model.py`) prédit directement le prix avec X GW, comme dans la feuille de route du client. |
+| Programme des batteries | Calculé, et physiquement cohérent : énergie, puissance et cycles respectés | Aucun : l'émulateur ne dit pas quand les batteries chargent |
+| Validation sur les mois test (août-novembre 2026), 17 GW, contre le simulateur sur courbes | Revenu 133,9 contre 144,3 €/MW/jour (−7 %), spread 94,0 contre 98,5 €/MWh, erreur de prix 8,3 €/MWh | Spread 106,6 contre 98,5 €/MWh, erreur de prix 9,7 €/MWh |
+
+Nous retenons la route B :
+- elle produit un programme de charge et de décharge cohérent, nécessaire pour calculer un revenu sur la prévision ;
+- elle se valide mieux sur l'historique ;
+- elle prend en charge directement les trajectoires de GW et les durées de batterie.
+
+Le script 12 reste une contre-vérification. Sur la prévision, les deux méthodes s'écartent nettement à 17 GW, ce qui donne une idée de l'incertitude de modèle hors du domaine d'apprentissage.
+
+## Installation (macOS)
 
 ```bash
-uv sync
-make data         # télécharge OMIE -> data/processed/precios_omie.parquet
-make excel        # reports/analisis_exploratorio.xlsx
-make excel-demo   # la même chose avec des prix synthétiques, sans rien télécharger
-make test
+brew install uv
+echo 'export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/pce68"' >> ~/.zshrc   # environnement hors du projet
+uv sync --all-groups
+uv run python -m pytest -q        # tests (et non `uv run pytest`)
+uv run ruff check .               # lint
 ```
 
-## Ouvrir les Excel des résultats
+- **Jeton ESIOS :** une ligne `ESIOS_TOKEN=...` dans `.env`, à la racine du projet. Ce fichier est ignoré par git et ne doit jamais être commité.
+- **Prévision ENGIE :** la copier dans `data/forecast_base_case.xlsx` (confidentielle, ignorée par git).
+- **Emplacement :** garder le projet hors d'un dossier synchronisé par iCloud (Bureau, Documents).
 
-Depuis la racine du projet. Sur macOS (`-a "Microsoft Excel"` force Excel même si les `.xlsx` sont associés à une autre application) :
+## Ordre de lancement
 
-```bash
-open -a "Microsoft Excel" reports/analisis_exploratorio.xlsx                            # analyse exploratoire (script 04)
-open -a "Microsoft Excel" reports/simulacion/simulacion_20250515.xlsx                    # parc par tranches, un jour (script 05)
-open -a "Microsoft Excel" reports/simulacion_lp/simulacion_lp_20260901_20260914.xlsx     # parc de 5 GW par LP, 1-14/09/2026 (script 06)
-```
+Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
 
-Sous Windows (PowerShell) : `start reports\simulacion_lp\simulacion_lp_20260901_20260914.xlsx` (même chose pour les autres).
+| Étape | Commande `uv run python scripts/…` | Durée |
+|---|---|---|
+| Prix OMIE | `01_download_omie.py` | 11 min la première fois |
+| Courbes OMIE | `02_download_curves.py --start 2025-10-01 --end 2026-11-12 --every 1` | 18 min (8 Go transférés, 107 Mo gardés) |
+| Validation des courbes | `03_validate_curves.py --day 2025-05-15 [...] --csv reports/validation/curve_validation.csv` | quelques secondes |
+| Analyse exploratoire | `04_export_excel.py` | 3 s |
+| Simulation sur un jour | `05_simulate_batteries.py` | 2 s |
+| Simulation LP | `06_simulate_lp.py [--start 2026-01-01 --end 2026-11-12]` | 3 s (14 jours), 52 s (2026) |
+| Fondamentaux ESIOS | `07_download_fundamentals.py` | 10 min |
+| Grille de parcs (étape 1) | `08_simulate_grid.py` puis `08_simulate_grid.py --start 2025-10-01 --end 2025-12-31` | 2 min + 22 s |
+| Gaz et CO2 | `09_download_fuels.py` | 12 s |
+| Émulateur (étape 2) | `10_impact_model.py` puis `10_impact_model.py --periods 2026-01-01:2026-11-12` | 4,5 min + 3 min |
+| Comparaison des émulateurs | `11_compare_models.py` | 7 s |
+| Réponse du prix et validation | `13_price_response.py` | 1,5 min (puis cache) |
+| Contre-vérification (étape 3) | `12_adjust_forecast.py [--case base_case]` | voir `data/logs/` |
+| Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--case …]` | environ 9 min pour la grille de 9 GW sur 14 ans |
+| Rentabilité | `15_profitability.py [--duration 4]` | quelques secondes |
 
-Ce sont des SORTIES des scripts : elles sont entièrement régénérées à chaque exécution. Pour travailler à la main, fais une copie ; ferme Excel avant de relancer un script. Pour refaire les Excel et les figures sans resimuler :
+Le script 14 accepte trois options :
+- `--scenario grid`, la valeur par défaut, calcule les puissances constantes de `forecast.gw` (1 à 17 GW) ;
+- `--scenario <nom>` calcule une trajectoire de `forecast.trajectories`. La trajectoire `pniec` est à remplir ; `illustrative_test` est **illustrative**, sert seulement à tester le code et ne doit jamais être citée ;
+- `--duration 4` lance la même chose avec des batteries de 4 h, dans un dossier de sorties séparé.
 
-```bash
-uv run python scripts/05_simula_baterias.py --desde-csv
-uv run python scripts/06_simula_lp.py --desde-csv
-```
+## Où trouver les sorties
+
+| Dossier | Contenu | Git |
+|---|---|---|
+| `reports/validation/`, `simulation/`, `simulation_lp/`, `grid/`, `model/`, `response/` | Sorties des scripts 03 à 13 (données publiques OMIE, ESIOS, MIBGAS) | versionné, régénéré par les scripts, jamais édité à la main |
+| `data/processed/forecast_lp/<cas>_<durée>h_<scénario>/` | Route B sur la prévision ENGIE | **confidentiel**, ignoré |
+| `data/processed/forecast_adjusted/<cas>/` | Contre-vérification sur la prévision ENGIE | **confidentiel**, ignoré |
+| `data/processed/profitability/<cas>_<durée>h/` | Revenus moyen et marginal, seuil de rentabilité, VAN | **confidentiel**, ignoré |
+
+Ouvrir un Excel : `open -a "Microsoft Excel" reports/simulation_lp/simulation_lp_20260901_20260914.xlsx`. Ce sont des sorties : en faire une copie pour travailler, et fermer Excel avant de relancer un script.
 
 ## Structure
 
-| Chemin | Rôle |
-|---|---|
-| `config/base.yaml` | Paramètres : dates de téléchargement et batterie (durée, rendement, cycles). |
-| `src/pce68/data/omie.py` | Téléchargement et lecture de `marginalpdbc` (horaire et quart d'heure, changements d'heure). |
-| `src/pce68/features/regimenes.py` | Étiquette chaque période avec son régime : pre_crisis, crisis_gas, excepcion_iberica, normalizacion. |
-| `src/pce68/features/metrics.py` | Spread journalier : moyenne des N heures les plus chères moins celle des N heures les moins chères. |
-| `src/pce68/dispatch/battery.py` | Arbitrage d'une batterie de 1 MW, preneuse de prix, un cycle par jour. |
-| `scripts/` | Points d'entrée numérotés de la chaîne de traitement. |
-
-Les hypothèses de chaque calcul sont documentées au début de son module.
+- `src/pce68/` contient le code : `data/` (OMIE, ESIOS, MIBGAS), `dispatch/` (batterie, LP, équilibre), `model/` (émulateur, réponse du prix, prévision ENGIE), `scenarios.py`, `economics.py` et `units.py`.
+- Chaque module commence par un en-tête qui décrit ses hypothèses.
+- `tests/` contient un fichier de tests par module.

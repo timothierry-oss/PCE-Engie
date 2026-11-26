@@ -57,3 +57,17 @@ def test_coverage_counts_hours_out_of_range():
     fc.loc[1, "combined_cycle"] = 99.0  # out of range only on combined cycles
     t = coverage(fc, ref)
     assert t.loc[2027, "all_in_range_pct"] == 50.0 and t.loc[2027, "all_in_range_excl_ccgt_pct"] == 75.0
+
+
+def test_select_case_defaults_to_the_first_and_refuses_unknown_names():
+    import pytest
+
+    from pce68.model.forecast import select_case
+
+    cfg = {"cases": [{"name": "base_case", "file": "a.xlsx"}, {"name": "high_gas", "file": "b.xlsx"}]}
+    assert select_case(cfg)["file"] == "a.xlsx"
+    assert select_case(cfg, "high_gas")["file"] == "b.xlsx"
+    with pytest.raises(ValueError, match="unknown forecast case"):
+        select_case(cfg, "other")
+    with pytest.raises(ValueError, match="empty"):
+        select_case({"cases": []})

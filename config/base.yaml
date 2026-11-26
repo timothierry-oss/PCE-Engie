@@ -84,16 +84,75 @@ comparison:
   models: [gbm_delta, gbm_p0sq, ridge_delta, ridge_p0sq]
 
 forecast:
-  # scripts/12_adjust_forecast.py: stage 3 of the BESS-cannibalization document (p' = p^E + delta or ŷ·p^E)
-  # on ENGIE's forecast. CONFIDENTIAL DATA: the output goes to data/processed/, never to reports/.
-  file: data/forecast_base_case.xlsx
-  output: data/processed/forecast_adjusted
-  training: "20251001_20261112"   # suffix of data/processed/impact_model_<suffix>.joblib
+  # Stage 3 of the BESS-cannibalization document on ENGIE's forecast.
+  #   scripts/14_lp_forecast.py   REFERENCE CHAIN ("route B"): LP in equilibrium with the price response
+  #   scripts/12_adjust_forecast.py  cross-check: impact emulator p' = p^E + delta or ŷ·p^E
+  # CONFIDENTIAL DATA: every output goes to data/processed/, never to reports/.
+  #
+  # BASELINE ASSUMPTION (open question to ENGIE): the ENGIE forecast is assumed to contain NO batteries. It is
+  # the "0 GW" world, and a scenario of X GW means X GW installed IN TOTAL in Spain. If the forecast already
+  # contains batteries (or other flexible demand), the scenarios count them twice. Hints that it might:
+  # data/processed/controles_prevision.md (midday surplus not given back, positive prices in surplus hours).
+  baseline_assumption: >-
+    The ENGIE forecast is assumed to contain no batteries: it is the 0 GW world and X GW means X GW installed
+    in total in Spain (assumption, open question to ENGIE).
+  # Gas and energy mix: changing gas in the z variables does NOT change p^E, which already carries ENGIE's
+  # own gas assumption. Other gas or mix scenarios need other ENGIE forecast files (cases below).
+  #
+  # Forecast cases: one Excel file each, same format as the base case. The first one is the default
+  # (--case). Add a line here if ENGIE sends other cases (expensive gas, more solar...).
+  cases:
+    - {name: base_case, file: data/forecast_base_case.xlsx}
+  output: data/processed/forecast_adjusted   # script 12, one subfolder per case
+  lp_output: data/processed/forecast_lp       # script 14, one subfolder per variant (case, duration, scenario)
+  training: "20251001_20261112"   # suffix of data/processed/impact_model_<suffix>.joblib (script 12)
   models: [gbm_delta, gbm_p0sq, ridge_delta]
-  gw: [5, 10, 17]                 # constant-power scenarios (within the range seen: 1-17 GW)
+  # Constant-power scenarios (GW installed in Spain), within the range the models saw (1-17 GW). Fine grid
+  # for the marginal revenue of phase 2.
+  gw: [1, 2, 3, 5, 7.5, 10, 12.5, 15, 17]
+  # Trajectories: GW installed on 31/12 of each year, interpolated month by month (pce68.scenarios). null =
+  # unknown (interpolated over); the year before the first simulated year is needed (2026 for 2027).
+  trajectories:
+    pniec:
+      illustrative: false
+      gw: {2026: null, 2027: null, 2028: null, 2029: null, 2030: null, 2031: null, 2032: null,  # A FOURNIR (ENGIE ou source publiée)
+           2033: null, 2034: null, 2035: null, 2036: null, 2037: null, 2038: null, 2039: null, 2040: null}
+    illustrative_test:
+      # ILLUSTRATIVE, ONLY TO TEST THE CODE: made-up values, NOT a scenario. Never quote its results.
+      illustrative: true
+      gw: {2026: 1, 2030: 8, 2035: 14, 2040: 17}
   response_model: "20251001_20261112"  # suffix of data/processed/price_response_<suffix>.joblib (script 13)
+  # Width of the power tranches of the equilibrium LP on the forecast (GW). Finer than response.step_gw: in
+  # a test at 17 GW (2 h and 4 h, 26/11/2026), 0.5 -> 0.25 -> 0.125 GW roughly halves the equilibrium gap
+  # each time while the revenue barely moves: the gap is a discretisation artefact. Figures of
+  # that test come from the ENGIE forecast and stay local. 0.25 doubles the run time compared with 0.5.
+  step_gw: 0.25
   # Inputs the forecast does not have; null = median of the training period (see pce68.model.forecast)
   assumptions: {gas_eur_mwh: null, co2_eur_t: null, pumped_consumption_mw: null}
+
+economics:
+  # scripts/15_profitability.py (pce68.economics): is a MW of battery profitable, and when should it be built?
+  # Every cost below is unknown today: null + "A FOURNIR (ENGIE ou source publiée)". While they are null the
+  # script only computes the revenues (average and marginal) and says so; nothing is ever filled by default.
+  # Costs per battery duration (hours), each as a range low / central / high. 1 €/kW = 1 k€/MW.
+  costs:
+    2:
+      capex_eur_kw: {low: null, central: null, high: null}           # A FOURNIR (ENGIE ou source publiée)
+      fixed_om_eur_kw_year: {low: null, central: null, high: null}   # A FOURNIR (ENGIE ou source publiée)
+    4:
+      capex_eur_kw: {low: null, central: null, high: null}           # A FOURNIR (ENGIE ou source publiée)
+      fixed_om_eur_kw_year: {low: null, central: null, high: null}   # A FOURNIR (ENGIE ou source publiée)
+  lifetime_years: null              # A FOURNIR (ENGIE ou source publiée)
+  discount_rate: null               # A FOURNIR (ENGIE ou source publiée): real rate per year, e.g. 0.07
+  degradation_per_year: null        # A FOURNIR (ENGIE ou source publiée): share of revenue lost per year of age
+  # Optional: central capex by year of commissioning {year: €/kW} (falling battery costs); low and high keep
+  # their single value. null = the same capex for every commissioning year.
+  capex_by_install_year: null       # A FOURNIR (ENGIE ou source publiée) if wanted
+  # Revenue after the last forecast year (2040), €/MW/day. null = NPV truncated at the end of the forecast,
+  # flagged in the outputs (decision of 26/11/2026).
+  revenue_after_forecast_eur_mw_day: null   # A FOURNIR (ENGIE ou source publiée) if wanted
+  install_years: [2027, 2028, 2030, 2032, 2035]   # commissioning years compared ("build now or wait?")
+  npv_reference_year: 2027          # NPVs of the different commissioning years are discounted to this year
 
 response:
   # scripts/13_price_response.py: response of the price to the batteries' net power, learned from OMIE's

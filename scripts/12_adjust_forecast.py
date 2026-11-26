@@ -1,13 +1,15 @@
 """Stage 3 of the BESS-cannibalization document: adjusts ENGIE's forecast with the impact model.
 
-    uv run python scripts/12_adjust_forecast.py     # parameters: config/base.yaml, section forecast
+    uv run python scripts/12_adjust_forecast.py                    # parameters: config/base.yaml, forecast
+    uv run python scripts/12_adjust_forecast.py --case base_case   # one case of config forecast.cases
 
-Reads data/forecast_base_case.xlsx (hourly forecast 2027-2040), turns it into quarter-hours, applies the
-models of scripts/10_impact_model.py (data/processed/impact_model_<suffix>.joblib) with several constant
-battery powers X and goes back to hours. Column mapping and assumptions: header of pce68.model.forecast.
+Cross-check of the reference chain (scripts/14_lp_forecast.py). Reads the forecast case (hourly, 2027-2040),
+turns it into quarter-hours, applies the models of scripts/10_impact_model.py
+(data/processed/impact_model_<suffix>.joblib) with the constant battery powers X of config forecast.gw and
+goes back to hours. Column mapping and assumptions: header of pce68.model.forecast.
 
-CONFIDENTIAL ENGIE DATA: everything is written to data/processed/forecast_adjusted/ (ignored by git), never to
-reports/. Outputs (texts in English):
+CONFIDENTIAL ENGIE DATA: everything is written to data/processed/forecast_adjusted/<case>/ (ignored by git),
+never to reports/. Outputs (texts in English):
 
     forecast_adjusted.parquet  one row per hour: p_engie and the adjusted price of each model and GW
     annual_summary.csv         per year, model and GW: mean price, daily 2 h spread, hours with price <= 0
@@ -19,6 +21,7 @@ reports/. Outputs (texts in English):
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import joblib
@@ -41,18 +44,22 @@ from pce68.model.forecast import (
     coverage,
     fixed_assumptions,
     read_forecast,
+    select_case,
     to_hours,
     to_quarter_hours,
     training_reference,
 )
 from pce68.model.impact import adjust_forecast
+from pce68.units import gw_label
 
 ROOT = Path(__file__).resolve().parents[1]
 INK, INK_2, GREY = "#0b0b0b", "#52514e", "#898781"
 COLOUR = {"gbm_delta": "#2a78d6", "gbm_p0sq": "#eb6834", "ridge_delta": "#1baf7a"}
 NAME = {"gbm_delta": "Gradient boosting, Δ target", "gbm_p0sq": "Gradient boosting, ratio (p0² weights)",
         "ridge_delta": "Ridge, Δ target"}
-BLUES = {5: "#8ab6ea", 10: "#4b8fdd", 17: "#1f5fae"}  # magnitude (GW): a single hue, light -> dark
+# sequential blue ramp (light -> dark) to order the powers
+RAMP = ["#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95",
+        "#104281", "#0d366b"]
 PROFILE_YEARS = [2028, 2035]
 
 
@@ -74,17 +81,24 @@ def yearly_spread(ts: pd.Series, price: pd.Series, hours: float) -> pd.Series:
     return d.groupby(year)[col].mean()
 
 
-def spread_figure(res: pd.DataFrame, cov: pd.DataFrame, gws: list[int], out: Path) -> None:
+def colours(n: int) -> list[str]:
+    """n colours of the blue ramp, light -> dark, evenly spread."""
+    if n == 1:
+        return [RAMP[-3]]
+    return [RAMP[i] for i in np.linspace(0, len(RAMP) - 1, n).round().astype(int)]
+
+
+def spread_figure(res: pd.DataFrame, cov: pd.DataFrame, gws: list[str], out: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4), gridspec_kw={"width_ratios": [1.5, 1]})
     ax = axes[0]
     base = res[(res["model"] == "gbm_delta") & (res["gw"] == gws[0])].set_index("year")
     ax.plot(base.index, base["spread_E"], color=INK, linewidth=2.4, label="ENGIE forecast (no extra BESS)")
-    for g in gws:
+    for g, c in zip(gws, colours(len(gws)), strict=True):
         s = res[(res["model"] == "gbm_delta") & (res["gw"] == g)].set_index("year")
-        ax.plot(s.index, s["spread_adj"], color=BLUES.get(g, "#4b8fdd"), marker="o", markersize=4,
-                linewidth=1.8, label=f"Adjusted, {g} GW (gradient boosting, Δ target)")
+        ax.plot(s.index, s["spread_adj"], color=c, marker="o", markersize=3,
+                linewidth=1.6, label=f"Adjusted, {g} GW (gradient boosting, Δ target)")
     ax.set_title("Mean daily 2 h spread (€/MWh)", loc="left", fontsize=11, color=INK)
-    ax.legend(frameon=False, fontsize=8)
+    ax.legend(frameon=False, fontsize=7, ncol=2)
     style(ax)
     ax = axes[1]
     ax.bar(cov.index - 0.2, cov["all_in_range_pct"], color="#898781", width=0.4,
@@ -104,7 +118,7 @@ def spread_figure(res: pd.DataFrame, cov: pd.DataFrame, gws: list[int], out: Pat
     plt.close(fig)
 
 
-def profile_figure(hourly: pd.DataFrame, models: list[str], gw: int, years: list[int], out: Path) -> None:
+def profile_figure(hourly: pd.DataFrame, models: list[str], gw: str, years: list[int], out: Path) -> None:
     fig, axes = plt.subplots(1, len(years), figsize=(5.6 * len(years), 4.4), sharey=True)
     hour = hourly["timestamp_utc"].dt.tz_convert(TZ)
     for ax, a in zip(np.atleast_1d(axes), years, strict=True):
@@ -130,11 +144,16 @@ def profile_figure(hourly: pd.DataFrame, models: list[str], gw: int, years: list
 def main() -> None:
     cfg = yaml.safe_load((ROOT / "config" / "base.yaml").read_text(encoding="utf-8"))
     fc = cfg["forecast"]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", help="forecast case of config forecast.cases (default: the first one)")
+    args = ap.parse_args()
+    case = select_case(fc, args.case)
     proc = ROOT / cfg["data"]["processed_dir"]
-    out = ROOT / fc["output"]
+    out = ROOT / fc["output"] / case["name"]
     out.mkdir(parents=True, exist_ok=True)
     battery_hours = Battery(**cfg["battery"]).duration_hours
-    gws, models = [int(g) for g in fc["gw"]], list(fc["models"])
+    gws, models = [float(g) for g in fc["gw"]], list(fc["models"])
+    labels = [gw_label(g) for g in gws]
 
     package = joblib.load(proc / f"impact_model_{fc['training']}.joblib")
     fundamentals = package["fundamentals"]
@@ -146,7 +165,7 @@ def main() -> None:
     print(f"Fixed assumptions (not in the forecast): gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
           f"pumping consumption {pumping:.0f} MW")
 
-    raw, warnings = read_forecast(ROOT / fc["file"])
+    raw, warnings = read_forecast(ROOT / case["file"])
     for w in warnings:
         print("  repaired value:", w)
     q = to_quarter_hours(raw, gas, co2, pumping)
@@ -160,11 +179,11 @@ def main() -> None:
 
     hourly = to_hours(q.assign(p_engie=q["p_engie"]), ["p_engie"])
     for mod in models:
-        for g in gws:
-            r = adjust_forecast(package["models"][mod], q, float(g), fundamentals)
-            h = to_hours(r, ["p_adjusted"]).rename(columns={"p_adjusted": f"{mod}_{g}GW"})
+        for g, lab in zip(gws, labels, strict=True):
+            r = adjust_forecast(package["models"][mod], q, g, fundamentals)
+            h = to_hours(r, ["p_adjusted"]).rename(columns={"p_adjusted": f"{mod}_{lab}GW"})
             hourly = hourly.merge(h, on="timestamp_utc", how="left")
-            print(f"  {mod} {g} GW: mean price {h.iloc[:, 1].mean():.1f} "
+            print(f"  {mod} {lab} GW: mean price {h.iloc[:, 1].mean():.1f} "
                   f"(forecast {hourly['p_engie'].mean():.1f})")
     hourly.to_parquet(out / "forecast_adjusted.parquet", index=False)
 
@@ -173,13 +192,13 @@ def main() -> None:
     sp0 = yearly_spread(hourly["timestamp_utc"], hourly["p_engie"], battery_hours)
     rows = []
     for mod in models:
-        for g in gws:
-            p = hourly[f"{mod}_{g}GW"]
+        for lab in labels:
+            p = hourly[f"{mod}_{lab}GW"]
             sp = yearly_spread(hourly["timestamp_utc"], p, battery_hours)
             for a in sorted(year.unique()):
                 m = (year == a).to_numpy()
                 rows.append({
-                    "year": a, "model": mod, "gw": g, "price_E": hourly.loc[m, "p_engie"].mean(),
+                    "year": a, "model": mod, "gw": lab, "price_E": hourly.loc[m, "p_engie"].mean(),
                     "price_adj": p[m].mean(), "spread_E": sp0[a], "spread_adj": sp[a],
                     "hours_le_0_E_pct": 100 * (hourly.loc[m, "p_engie"] <= 0).mean(),
                     "hours_le_0_adj_pct": 100 * (p[m] <= 0).mean()})
@@ -189,12 +208,16 @@ def main() -> None:
     cov = coverage(to_hours(q, REAL_VARIABLES), ref)
     cov_cols = ["all_in_range_pct", "all_in_range_excl_ccgt_pct"]
     res = res.merge(cov[cov_cols].reset_index(), on="year", how="left")
+    res.insert(0, "case", case["name"])
     res.to_csv(out / "annual_summary.csv", index=False, float_format="%.2f")
     cov.to_csv(out / "coverage.csv", float_format="%.1f")
 
-    spread_figure(res, cov, gws, out / "adjusted_spread.png")
-    profile_figure(hourly, models, max(gws), PROFILE_YEARS, out / "adjusted_profile.png")
-    note = ["Written for ENGIE internal use: derived from the confidential base-case forecast.",
+    spread_figure(res, cov, labels, out / "adjusted_spread.png")
+    years = [a for a in PROFILE_YEARS if a in set(year)] or sorted(set(year))[:1]
+    profile_figure(hourly, models, labels[-1], years, out / "adjusted_profile.png")
+    note = ["Written for ENGIE internal use: derived from the confidential ENGIE forecast.",
+            f"Forecast case: {case['name']} ({case['file']}). {fc['baseline_assumption']}",
+            "Cross-check of the reference chain (scripts/14_lp_forecast.py, LP + price response).",
             f"Fixed inputs the forecast does not contain: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
             f"pumping consumption {pumping:.0f} MW (training medians).",
             "Constant installed BESS power per scenario; the model was trained on 1-17 GW.",
@@ -214,8 +237,8 @@ def main() -> None:
     pd.set_option("display.width", 220)
     print("\nCoverage of the training domain (% of hours outside the range seen):")
     print(cov.to_string())
-    view = res[(res["model"] == models[0]) & (res["gw"] == max(gws))]
-    print(f"\n{models[0]}, {max(gws)} GW:")
+    view = res[(res["model"] == models[0]) & (res["gw"] == labels[-1])]
+    print(f"\n{models[0]}, {labels[-1]} GW:")
     print(view[["year", "price_E", "price_adj", "price_change_pct", "spread_E", "spread_adj",
                 "spread_change_pct", "all_in_range_excl_ccgt_pct"]].round(1).to_string(index=False))
     print(f"\nSaved to {out.relative_to(ROOT)}/ (ignored by git)")

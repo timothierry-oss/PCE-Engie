@@ -78,3 +78,33 @@ def test_exact_matches_successive_averages_in_the_linear_case():
     price = p0 + ev(d)
     best = 5000.0 * plan_lp(price, h, BAT, 4.0)[0]
     assert (best - (-(d * price * h).sum())) / best < 0.05
+
+
+def test_monthly_equilibrium_matches_one_lp_per_month():
+    from pce68.dispatch.equilibrium import monthly_equilibrium
+
+    p0, h = days(4), np.ones(96)
+    months = np.repeat(["2027-01", "2027-02"], 48)
+    day = np.repeat(np.arange(4), 24)
+    ev = lambda d: 0.01 * d  # noqa: E731
+    fleets = {"flat": np.array([3000.0, 3000.0]), "path": np.array([1000.0, 4000.0]), "none": np.zeros(2)}
+    res, pt, diag = monthly_equilibrium(p0, h, months, day, lambda idx: ev, fleets, 500.0, BAT)
+    # constant fleet: the same as calling exact_equilibrium month by month
+    for k, m in enumerate(("2027-01", "2027-02")):
+        idx = np.flatnonzero(months == m)
+        widths, midpoints = segments(3000.0, 500.0)
+        pc, pd_ = marginal_prices(p0[idx], ev, midpoints)
+        d, _ = exact_equilibrium(p0[idx], h[idx], pc, pd_, widths, BAT, cycles=365 * 2 / 365)
+        np.testing.assert_allclose(res["flat"][0][idx], d, atol=1e-6)
+        # trajectory: the power of each month is respected
+        assert np.abs(res["path"][0][idx]).max() <= fleets["path"][k] + 1e-6
+    np.testing.assert_allclose(res["path"][1], p0 + ev(res["path"][0]))
+    assert not res["none"][0].any() and np.array_equal(res["none"][1], p0)
+    # price-taker plan of 1 MW, and diagnostics per (month, fleet) with the gap in €/MW/day
+    assert np.abs(pt).max() <= 1 + 1e-9 and pt.any()
+    assert len(diag) == 6 and set(diag["fleet"]) == set(fleets)
+    row = diag[(diag["fleet"] == "path") & (diag["month"] == "2027-02")].iloc[0]
+    assert row["installed_mw"] == 4000.0
+    assert row["gap_eur_mw_day"] == pytest.approx((row["best_revenue_eur"] - row["revenue_eur"]) / 4000 / 2)
+    with pytest.raises(ValueError):
+        monthly_equilibrium(p0, h, months, day, lambda idx: ev, {"bad": np.ones(3)}, 500.0, BAT)
