@@ -397,7 +397,7 @@ def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, ste
             "ENGIE's own gas assumption.",
             f"Battery: {bat.duration_hours:g} h, round-trip efficiency {bat.round_trip_efficiency:g}, "
             f"{bat.max_cycles_per_year} cycles/year; LP tranches of {step_mw:.0f} MW; "
-            ("perfect foresight within each month." if args.horizon == "month" else
+            + ("perfect foresight within each month." if args.horizon == "month" else
              "one LP per DAY: only the next day's prices are known; each day starts and ends at the "
              "boundary charge (config simulation_lp.boundary_charge)."),
             f"Price response learned from OMIE curves {learned}; outside that domain it is "
