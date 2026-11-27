@@ -115,19 +115,31 @@ def exact_equilibrium(p0, h, charge_price: np.ndarray, discharge_price: np.ndarr
     return d, float(r.fun)
 
 
+HORIZONS = ("month", "day")
+
+
 def monthly_equilibrium(p0, h, months, days, evaluator_for, fleets_mw: dict[str, np.ndarray], step_mw: float,
-                        bat: Battery, boundary_charge: float = 0.5, penalty: float = 1e-3, progress=None):
-    """One `exact_equilibrium` LP per month and per fleet (constant power or a trajectory).
+                        bat: Battery, boundary_charge: float = 0.5, penalty: float = 1e-3, progress=None,
+                        horizon: str = "month"):
+    """`exact_equilibrium` LPs per month and per fleet (constant power or a trajectory).
 
     `months`, `days`: month label and local day of each period. `evaluator_for(idx)`: price response for
     the periods `idx` (called once per month, shared by the fleets). `fleets_mw`: {name: installed MW in each
-    month, in the order of pd.unique(months)}. Cycle budget of each month: max_cycles_per_year * days / 365.
+    month, in the order of pd.unique(months)}.
+
+    `horizon`: "month" = one LP per month (perfect foresight over the month, energy can move between days;
+    cycle budget max_cycles_per_year * days / 365, charge `boundary_charge` at the month's ends). "day" = one
+    LP per day (only the next day's prices are known, as in the day-ahead market; budget
+    max_cycles_per_year / 365 and charge `boundary_charge` at the start and end of EVERY day). Diagnostics
+    stay per month in both cases.
 
     Returns (results, price_taker, diagnostics):
     results = {name: (d_mw, price)} per period; price_taker = profile of 1 MW that does not move prices;
     diagnostics = one row per (month, fleet): installed_mw, revenue_eur (at the final price), best_revenue_eur
     (best plan at that price), gap_pct and gap_eur_mw_day (how much a MW could still gain by changing plan).
     """
+    if horizon not in HORIZONS:
+        raise ValueError(f"horizon {horizon!r}: expected one of {HORIZONS}")
     p0, h = np.asarray(p0, float), np.asarray(h, float)
     months, days = np.asarray(months), np.asarray(days)
     labels = list(pd.unique(months))
@@ -140,8 +152,12 @@ def monthly_equilibrium(p0, h, months, days, evaluator_for, fleets_mw: dict[str,
     for k, m in enumerate(labels):
         idx = np.flatnonzero(months == m)
         ndays = len(set(days[idx]))
-        cycles = bat.max_cycles_per_year * ndays / 365
-        _, price_taker[idx], _ = plan_lp(p0[idx], h[idx], bat, cycles, boundary_charge, penalty)
+        # LP blocks (positions within idx) and the cycle budget of each
+        blocks = ([np.arange(len(idx))] if horizon == "month"
+                  else [np.flatnonzero(days[idx] == x) for x in pd.unique(days[idx])])
+        budget = [bat.max_cycles_per_year * len(set(days[idx[b]])) / 365 for b in blocks]
+        for b, cycles in zip(blocks, budget, strict=True):
+            _, price_taker[idx[b]], _ = plan_lp(p0[idx[b]], h[idx[b]], bat, cycles, boundary_charge, penalty)
         ev = evaluator_for(idx)
         for name, mw_by_month in fleets_mw.items():
             mw = float(mw_by_month[k])
@@ -152,10 +168,12 @@ def monthly_equilibrium(p0, h, months, days, evaluator_for, fleets_mw: dict[str,
                 continue
             widths, midpoints = segments(mw, step_mw)
             pc, pdis = marginal_prices(p0[idx], ev, midpoints)
-            d[idx], _ = exact_equilibrium(p0[idx], h[idx], pc, pdis, widths, bat, cycles, boundary_charge,
-                                          penalty)
+            for b, cycles in zip(blocks, budget, strict=True):
+                d[idx[b]], _ = exact_equilibrium(p0[idx[b]], h[idx[b]], pc[b], pdis[b], widths, bat, cycles,
+                                                 boundary_charge, penalty)
             price[idx] = p0[idx] + ev(d[idx])
-            best = mw * plan_lp(price[idx], h[idx], bat, cycles, boundary_charge, penalty)[0]
+            best = sum(mw * plan_lp(price[idx[b]], h[idx[b]], bat, cycles, boundary_charge, penalty)[0]
+                       for b, cycles in zip(blocks, budget, strict=True))
             own = float(-(d[idx] * price[idx] * h[idx]).sum())
             gap_pct = 100 * (best - own) / best if best > 1e-9 else 0.0
             rows.append({"month": m, "fleet": name, "installed_mw": mw, "revenue_eur": own,

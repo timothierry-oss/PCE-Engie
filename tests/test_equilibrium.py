@@ -108,3 +108,26 @@ def test_monthly_equilibrium_matches_one_lp_per_month():
     assert row["gap_eur_mw_day"] == pytest.approx((row["best_revenue_eur"] - row["revenue_eur"]) / 4000 / 2)
     with pytest.raises(ValueError):
         monthly_equilibrium(p0, h, months, day, lambda idx: ev, {"bad": np.ones(3)}, 500.0, BAT)
+
+
+def test_daily_horizon_is_one_lp_per_day_and_earns_less_than_the_month():
+    from pce68.dispatch.equilibrium import monthly_equilibrium
+
+    # four days with different spreads: over a month, the cycles can move to the best days
+    p0 = days(4) * np.repeat([0.5, 1.0, 1.5, 2.0], 24)
+    h, months, day = np.ones(96), np.repeat(["2027-01", "2027-02"], 48), np.repeat(np.arange(4), 24)
+    ev = lambda d: 0.01 * d  # noqa: E731
+    fleets = {"flat": np.array([3000.0, 3000.0])}
+    res, pt, diag = monthly_equilibrium(p0, h, months, day, lambda idx: ev, fleets, 500.0, BAT, horizon="day")
+    # the same as treating each day as its own month
+    ref, pt_ref, _ = monthly_equilibrium(p0, h, day.astype(str), day, lambda idx: ev,
+                                         {"flat": np.full(4, 3000.0)}, 500.0, BAT)
+    np.testing.assert_allclose(res["flat"][0], ref["flat"][0], atol=1e-6)
+    np.testing.assert_allclose(pt, pt_ref, atol=1e-9)
+    # diagnostics stay per month
+    assert list(diag["month"]) == ["2027-01", "2027-02"]
+    # knowing only the next day cannot earn more than knowing the month (price taker)
+    _, pt_month, _ = monthly_equilibrium(p0, h, months, day, lambda idx: ev, fleets, 500.0, BAT)
+    assert -(pt * p0).sum() <= -(pt_month * p0).sum() + 1e-6
+    with pytest.raises(ValueError, match="horizon"):
+        monthly_equilibrium(p0, h, months, day, lambda idx: ev, fleets, 500.0, BAT, horizon="week")
