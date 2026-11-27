@@ -136,18 +136,17 @@ En quart d'heure, ignorer les offres complexes n'est plus acceptable (jusqu'à 1
 
 ## Avancement et suite
 
-Fait le 26/11/2026, sur la branche `ameliorations-equipe`, sans rien pousser :
+Fait les 26 et 27/11/2026, sur la branche `ameliorations-equipe`, sans rien pousser :
 - **phase 0** : installation, données et reproductibilité vérifiée ;
 - **traduction du code en anglais**, avec des sorties identiques au bit près ;
 - **phase 1** : route B, trajectoires, grille de 9 GW, durée, cas de prévision ;
 - **phase 2** : rentabilité ;
-- **phase 3** : α et résultats par mois et par saison ;
-- **phase 4** : fiches, README en français et en anglais, Makefile.
+- **phase 3** : α, résultats par mois et par saison, période d'apprentissage (3.3 : deux périodes disjointes, choix de Paul), LP jour par jour (3.4, `--horizon day`) ;
+- **phase 4** : fiches, README en français et en anglais, Makefile (cible `sensitivity`) ;
+- fichiers obsolètes de `data/processed/` supprimés avec l'accord de Paul ;
+- l'historique de la branche a été réécrit (avec l'accord de Paul) pour retirer d'un commit des chiffres tirés de la prévision.
 
-Il reste :
-1. **Phase 3.3 :** sensibilité de la réponse du prix à la période d'apprentissage. Paul doit d'abord choisir les périodes : celles du script 11 ou deux périodes disjointes.
-2. **Phase 3.4 (option) :** un LP jour par jour (horizon J-1), pour un revenu « réaliste » à côté du plafond.
-3. **Supprimer les fichiers obsolètes de `data/processed/`** (anciens noms espagnols, sorties d'avant la phase 1), avec l'accord de Paul.
+Il reste : les réponses d'ENGIE (ci-dessous), puis le rapport et la soutenance. Ne rien pousser sans l'accord de Paul.
 
 Questions ouvertes pour ENGIE :
 - La prévision contient-elle des batteries ?

@@ -10,7 +10,7 @@ Projet Commande Entreprise no. 68 (IMT Atlantique, 2026-2027), for the Data, AI 
 ## Main assumptions
 
 - **ENGIE's forecast is assumed to contain no batteries.** It is the "0 GW" world, and a scenario of X GW means X GW installed in total in Spain. This is an open question to ENGIE. Our checks of the forecast show a midday surplus that is never given back, and positive prices in those hours after 2030. Both hint at flexible demand already being in the forecast.
-- **Batteries are scheduled by a linear programme (LP)** that respects energy, power and a budget of about one cycle per day. The round-trip efficiency is 0.85 (assumed) and the default duration is 2 h. The LP has perfect foresight of prices over the optimised period, so the revenue is a **ceiling**.
+- **Batteries are scheduled by a linear programme (LP)** that respects energy, power and a budget of about one cycle per day. The round-trip efficiency is 0.85 (assumed) and the default duration is 2 h. The LP has perfect foresight of prices over the optimised period (a month by default, a day with `--horizon day`), so the revenue is a **ceiling**.
 - **The rest of the market does not react.** Interconnection flows stay fixed, and neither pumped hydro, nor hydro, nor curtailment adjusts to the batteries. The batteries' price effect is therefore probably overestimated.
 - **Gas and the energy mix are not levers of the model.** Changing gas in the explanatory variables does not change ENGIE's forecast price, which already carries ENGIE's own gas assumption. A different gas or mix scenario needs another ENGIE forecast file; several cases are supported (`forecast.cases`).
 - Every parameter lives in `config/base.yaml` or in the header of its module. Missing ones (PNIEC trajectory, battery costs, discount rate…) are `null`, marked "A FOURNIR", and the code then skips the step and says so.
@@ -29,6 +29,22 @@ Route B is retained for three reasons:
 - it handles GW trajectories and battery durations directly.
 
 Script 12 remains a cross-check.
+
+## Sensitivities
+
+| Sensitivity | Command | What it measures |
+|---|---|---|
+| Damping α (0.75 and 0.5) | `14_lp_forecast.py --damping 0.5 --gw 5 10 17` | Flexibility the curves keep fixed (pumped hydro, hydro, curtailment) would absorb part of the batteries' effect. α is not an estimate: it is a range. |
+| Learning period | `13_price_response.py --train … --test …`, then `14_lp_forecast.py --response …` | How much the price response depends on the season it was learned on. |
+| Daily horizon | `14_lp_forecast.py --horizon day` | One LP per day: the fleet only knows the next day's prices, as in the day-ahead market, instead of the whole month. A more cautious bound. |
+| Duration | `14_lp_forecast.py --duration 4` | 4 h batteries. Only 2 h was validated against the curves. |
+
+Historical validation of the learning period (public data; details in [fiches/13_price_response.md](fiches/13_price_response.md), in French), at 17 GW:
+- learning on Oct 2025-Apr 2026 and testing on May-Nov 2026: revenue 13 % below the simulator;
+- the other way round: −26 %, i.e. −8 €/MW/day on a low winter revenue;
+- reference: −7 %.
+
+The method therefore always underestimates the revenue of large fleets, more so when the tested season was not seen in training. At 2 and 5 GW the difference stays between −8 % and +1 %.
 
 ## Set-up (macOS)
 
@@ -61,6 +77,7 @@ Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `m
 | Price response and validation | `13_price_response.py` | 1.5 min |
 | Cross-check (stage 3) | `12_adjust_forecast.py` | 80 s |
 | Reference (stage 3) | `14_lp_forecast.py [--scenario grid\|<trajectory>] [--duration 4] [--damping 0.5 --gw 5 10 17]` | 10 min for the 9-GW grid |
+| Sensitivities (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Profitability | `15_profitability.py [--duration 4]` | seconds |
 
 ## Where the outputs are

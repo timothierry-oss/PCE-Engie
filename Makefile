@@ -3,9 +3,9 @@
 # Durations measured on a MacBook M1 (8 GB) on 26/11/2026.
 RUN = uv run python
 
-.PHONY: all data validation simulation models forecast profitability exploratory test lint
+.PHONY: all data validation simulation models forecast sensitivity profitability exploratory test lint
 
-all: data validation simulation models forecast profitability
+all: data validation simulation models forecast sensitivity profitability
 
 # public data: OMIE prices (~11 min the first time), curves (~18 min, 8 GB downloaded), ESIOS (~10 min), gas/CO2
 data:
@@ -37,6 +37,16 @@ forecast:
 	$(RUN) scripts/14_lp_forecast.py --duration 4
 	$(RUN) scripts/14_lp_forecast.py --damping 0.75 --gw 5 10 17
 	$(RUN) scripts/14_lp_forecast.py --damping 0.5 --gw 5 10 17
+
+# sensitivities: learning period of the price response (two disjoint periods: public validation in
+# reports/response/train*, then the CONFIDENTIAL forecast) and a daily LP horizon (phases 3.3 and 3.4; ~27 min)
+sensitivity:
+	$(RUN) scripts/13_price_response.py --train 2025-10-01:2026-04-30 --test 2026-05-01:2026-11-12
+	$(RUN) scripts/13_price_response.py --train 2026-05-01:2026-11-12 --test 2025-10-01:2026-04-30
+	$(RUN) scripts/14_lp_forecast.py --gw 5 10 17 --response 20251001_20261112_train20251001_20260430
+	$(RUN) scripts/14_lp_forecast.py --gw 5 10 17 --response 20251001_20261112_train20260501_20261112
+	$(RUN) scripts/14_lp_forecast.py --horizon day
+	$(RUN) scripts/14_lp_forecast.py --horizon day --duration 4
 
 profitability:
 	$(RUN) scripts/15_profitability.py

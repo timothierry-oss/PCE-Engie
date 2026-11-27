@@ -14,6 +14,8 @@
 - `--gw 5 10 17` : une partie de la grille seulement.
 - `--case` : le cas de prévision.
 - `--years` : une partie des années.
+- `--response 20251001_20261112_train20251001_20260430` : une réponse apprise sur une seule période (script 13 `--train`), pour la sensibilité à la période d'apprentissage. Le gaz, le CO2 et le pompage fixés sont alors les médianes de cette période.
+- `--horizon day` : un LP par jour au lieu d'un par mois. Le parc ne connaît que les prix du lendemain, comme sur le marché journalier, et chaque jour commence et finit à 50 % de charge. C'est une borne plus prudente que le mois en prévision parfaite.
 
 **Sorties.** `data/processed/forecast_lp/<variante>/` (confidentiel) :
 - le résumé annuel, en €/MW/jour et en k€/MW/an ;
@@ -24,7 +26,7 @@
 
 **Hypothèses.**
 - La prévision ENGIE est supposée sans batteries (0 GW), ce qui reste une question ouverte.
-- Prévision parfaite à l'intérieur de chaque mois.
+- Prévision parfaite à l'intérieur de chaque mois, ou de chaque jour avec `--horizon day`.
 - Le gaz ne bouge pas p^E.
 - Une part importante des heures futures sort du domaine d'apprentissage : voir `coverage.csv`.
 
@@ -32,4 +34,7 @@
 
 **Commande.** `uv run python scripts/14_lp_forecast.py [--scenario …] [--duration 4] [--damping 0.75 --gw 5 10 17]`
 
-**Durée.** 10 min pour la grille en 2 h, 11 min en 4 h, 2,5 min pour une trajectoire.
+**Durée.**
+- 10 min pour la grille en 2 h, 11 min en 4 h, et 7 à 7,5 min pour la grille jour par jour (`--horizon day`) ;
+- 2,5 min pour une trajectoire ;
+- 4,5 à 7 min pour une sensibilité sur 5, 10 et 17 GW (`--damping` ou `--response`).

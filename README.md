@@ -12,7 +12,7 @@ Le code est en anglais. Les anciens noms espagnols sont listés dans [fiches/glo
 ## Hypothèses principales
 
 - **La prévision ENGIE est supposée ne contenir aucune batterie.** Elle représente donc le monde « 0 GW », et un scénario de X GW signifie X GW installés au total en Espagne. C'est une question ouverte posée à ENGIE. Nos contrôles de la prévision montrent un surplus de midi non restitué, et des prix positifs pendant ces heures après 2030. Ce sont des indices d'une demande flexible déjà présente (`data/processed/controles_prevision.md`, local).
-- **Les batteries sont modélisées par un programme linéaire (LP)** qui respecte l'énergie, la puissance et un budget d'environ un cycle par jour. Le rendement aller-retour est de 0,85 (supposé) et la durée de 2 h par défaut. Le LP suppose une prévision parfaite des prix sur la période optimisée : c'est un **plafond** de revenu.
+- **Les batteries sont modélisées par un programme linéaire (LP)** qui respecte l'énergie, la puissance et un budget d'environ un cycle par jour. Le rendement aller-retour est de 0,85 (supposé) et la durée de 2 h par défaut. Le LP suppose une prévision parfaite des prix sur la période optimisée (un mois par défaut, un jour avec `--horizon day`) : c'est un **plafond** de revenu.
 - **Le reste du marché ne réagit pas aux batteries.** Les flux d'interconnexion restent fixes, et ni le pompage, ni l'hydraulique, ni l'écrêtement ne s'adaptent. L'effet des batteries sur les prix est donc probablement surestimé.
 - **Le gaz et le mix ne sont pas des leviers du modèle.** Changer le prix du gaz dans les variables explicatives ne change pas le prix de la prévision ENGIE, qui contient déjà sa propre hypothèse de gaz. Un autre scénario de gaz ou de mix demande un autre fichier de prévision ENGIE. Le code accepte plusieurs cas (`forecast.cases` dans `config/base.yaml`).
 - Tous les paramètres sont dans `config/base.yaml` ou en tête du module concerné. Ceux qui manquent (trajectoire du PNIEC, coûts d'une batterie, taux d'actualisation…) sont à `null` avec la mention « A FOURNIR », et le code saute alors l'étape en le disant.
@@ -33,6 +33,22 @@ Nous retenons la route B :
 - elle prend en charge directement les trajectoires de GW et les durées de batterie.
 
 Le script 12 reste une contre-vérification. Sur la prévision, les deux méthodes s'écartent nettement à 17 GW, ce qui donne une idée de l'incertitude de modèle hors du domaine d'apprentissage.
+
+## Sensibilités
+
+| Sensibilité | Commande | Ce qu'elle mesure |
+|---|---|---|
+| Amortissement α (0,75 et 0,5) | `14_lp_forecast.py --damping 0.5 --gw 5 10 17` | Les flexibilités que les courbes gardent fixes (pompage, hydraulique, écrêtement) absorberaient une partie de l'effet des batteries. α n'est pas une estimation : c'est une fourchette. |
+| Période d'apprentissage | `13_price_response.py --train … --test …`, puis `14_lp_forecast.py --response …` | À quel point la réponse du prix dépend de la saison sur laquelle elle a été apprise. |
+| Horizon jour par jour | `14_lp_forecast.py --horizon day` | Un LP par jour : le parc ne connaît que les prix du lendemain, comme sur le marché journalier, au lieu de tout le mois. C'est une borne plus prudente. |
+| Durée | `14_lp_forecast.py --duration 4` | Batteries de 4 h. Seule la durée de 2 h a été validée sur les courbes. |
+
+Validation historique de la période d'apprentissage (données publiques ; détail dans [fiches/13_price_response.md](fiches/13_price_response.md)), à 17 GW :
+- apprentissage d'octobre 2025 à avril 2026, test de mai à novembre 2026 : revenu inférieur de 13 % au simulateur ;
+- dans l'autre sens : −26 %, soit −8 €/MW/jour sur un revenu d'hiver faible ;
+- pour la référence : −7 %.
+
+La méthode sous-estime donc toujours le revenu à fort parc, et d'autant plus que la saison n'a pas été vue à l'apprentissage. À 2 et 5 GW, l'écart reste entre −8 % et +1 %.
 
 ## Installation (macOS)
 
@@ -68,6 +84,7 @@ Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`
 | Réponse du prix et validation | `13_price_response.py` | 1,5 min (puis cache) |
 | Contre-vérification (étape 3) | `12_adjust_forecast.py [--case base_case]` | 80 s |
 | Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--damping 0.5 --gw 5 10 17] [--case …]` | 10 min pour la grille de 9 GW en 2 h, 11 min en 4 h |
+| Sensibilités (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Rentabilité | `15_profitability.py [--duration 4]` | quelques secondes |
 
 Le script 14 accepte trois options :
