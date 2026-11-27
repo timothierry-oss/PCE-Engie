@@ -243,7 +243,7 @@ def main() -> None:
     print("\nEnd to end, test months:")
     print(e2e.round(2).to_string(index=False), flush=True)
 
-    figure(e2e, folder / "validation_gw.png", f"{tp['day'].min():%d/%m}–{tp['day'].max():%d/%m/%Y}")
+    figure(e2e, folder / "validation_gw.png", f"{tp['day'].min():%d/%m/%Y}–{tp['day'].max():%d/%m/%Y}")
 
     # --- final model: on the whole period, or the one learned on --train only
     t0 = time.perf_counter()
