@@ -5,6 +5,9 @@
     uv run python scripts/14_lp_forecast.py --duration 4                  # 4 h batteries, separate outputs
     uv run python scripts/14_lp_forecast.py --case base_case --years 2027 2028   # quick test
     uv run python scripts/14_lp_forecast.py --damping 0.5 --gw 5 10 17    # sensitivity (response.damping)
+    uv run python scripts/14_lp_forecast.py --gw 5 10 17 \
+        --response 20251001_20261112_train20251001_20260430                # response learned on a sub-period
+    uv run python scripts/14_lp_forecast.py --horizon day                 # one LP per day (day-ahead view)
 
 Combines the two pieces of scripts/13_price_response.py: the LP (energy, power and cycles respected by
 construction) decides the fleet's schedule and the price response, learned from OMIE's curves, says how much
@@ -23,8 +26,17 @@ Damping (--damping alpha, see config response.damping and pce68.model.response.d
 multiplied by alpha, a SENSITIVITY to the existing flexibility the curves keep fixed. --gw restricts the
 constant grid (e.g. to keep the sensitivity runs short); both add a suffix to the variant name.
 
+Learning period (--response, phase 3.3): another price response of script 13 (--train), e.g. learned on one
+season only. The fixed inputs (gas, CO2, pumping) are then the medians of that period, the response's domain.
+Adds _train<period> to the variant name. Default: config forecast.response_model (whole period).
+
+Foresight horizon (--horizon, phase 3.4): "month" (default) = one LP per month, energy can move between days
+with perfect foresight of the month; "day" = one LP per day, starting and ending at the boundary charge, as a
+day-ahead bidder who only knows tomorrow's prices. Adds _daily to the variant name.
+
 CONFIDENTIAL ENGIE DATA: everything goes to
-data/processed/forecast_lp/<case>_<duration>h_<scenario>[_a<alpha>][_gw<list>]/ (ignored by git), never to
+data/processed/forecast_lp/<case>_<duration>h_<scenario>[_a<alpha>][_gw<list>][_train<period>][_daily]/
+(ignored by git), never to
 reports/. Outputs (texts in English):
 
     forecast_lp.parquet      per hour: p_engie and, per fleet, price with batteries, net power, installed MW
@@ -58,7 +70,7 @@ import yaml
 from openpyxl import Workbook
 
 from pce68.dispatch.battery import Battery
-from pce68.dispatch.equilibrium import monthly_equilibrium
+from pce68.dispatch.equilibrium import HORIZONS, monthly_equilibrium
 from pce68.excel import F_NOTE, F_TITLE
 from pce68.excel import table as excel_table
 from pce68.features.metrics import daily_spread, fleet_metrics_by, season
@@ -147,24 +159,40 @@ def main() -> None:
     ap.add_argument("--damping", type=float, default=1.0,
                     help="price response x alpha in [0, 1] (sensitivity, config response.damping)")
     ap.add_argument("--gw", type=float, nargs="+", help="constant powers instead of config forecast.gw")
+    ap.add_argument("--response", help="suffix of data/processed/price_response_<suffix>.joblib (script 13 "
+                                       "--train; default: config forecast.response_model)")
+    ap.add_argument("--horizon", choices=HORIZONS, default="month",
+                    help="LP horizon: 'month' (default, perfect foresight of the month) or 'day'")
     args = ap.parse_args()
     case = select_case(fc, args.case)
     bat = Battery(**{**cfg["battery"], "duration_hours": args.duration})
+    proc = ROOT / cfg["data"]["processed_dir"]
+    step_mw = float(fc["step_gw"]) * 1000
+
+    other_response = args.response is not None and args.response != fc["response_model"]
+    package = joblib.load(proc / f"price_response_{args.response or fc['response_model']}.joblib")
+    resp, fundamentals = package["response"], package["fundamentals"]
+    max_gw = float(np.max(np.abs(package["levels_mw"]))) / 1000
+    validated_h = package.get("validation_duration_h")
+    if other_response:  # medians of the period the response was learned on
+        start, end = (pd.Timestamp(package[k], tz="UTC") for k in ("train_start", "train_end"))
+    else:  # reference: unchanged since the validation of 26/11/2026
+        start, end = pd.Timestamp(fc["response_model"][:8], tz="UTC"), None
+    first, last = ((package["train_start"], package["train_end"]) if "train_start" in package
+                   else package["period"].split("_"))
+    learned = f"{pd.Timestamp(first):%b %Y}-{pd.Timestamp(last):%b %Y}"
+    gas, co2, pumping = fixed_assumptions(proc, start, fc["assumptions"], end)
+
     variant = f"{case['name']}_{args.duration:g}h_{args.scenario}"
     if args.damping != 1:
         variant += f"_a{args.damping:g}"
     if args.gw:
         variant += "_gw" + "-".join(gw_label(g) for g in args.gw)
+    if other_response:
+        variant += f"_train{start:%Y%m%d}_{end:%Y%m%d}"
+    if args.horizon == "day":
+        variant += "_daily"
     out = ROOT / fc["lp_output"] / variant
-    proc = ROOT / cfg["data"]["processed_dir"]
-    step_mw = float(fc["step_gw"]) * 1000
-
-    package = joblib.load(proc / f"price_response_{fc['response_model']}.joblib")
-    resp, fundamentals = package["response"], package["fundamentals"]
-    max_gw = float(np.max(np.abs(package["levels_mw"]))) / 1000
-    validated_h = package.get("validation_duration_h")
-    start = pd.Timestamp(fc["response_model"][:8], tz="UTC")
-    gas, co2, pumping = fixed_assumptions(proc, start, fc["assumptions"])
     print(f"Variant {variant}. Fixed assumptions: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
           f"pumping consumption {pumping:.0f} MW")
 
@@ -197,7 +225,7 @@ def main() -> None:
     results, pt, diag = monthly_equilibrium(
         p0, h, month, day, lambda idx: damped(resp.evaluator(z.iloc[idx]), args.damping), fleets, step_mw,
         bat,
-        float(sim["boundary_charge"]), float(sim["penalty_eur_mwh"]), progress)
+        float(sim["boundary_charge"]), float(sim["penalty_eur_mwh"]), progress, horizon=args.horizon)
 
     hourly = pd.DataFrame({"timestamp_utc": z["timestamp_utc"], "p_engie": p0})
     month_index = pd.Series(range(len(months)), index=months)[month].to_numpy()
@@ -227,12 +255,15 @@ def main() -> None:
     monthly.to_csv(out / "monthly_summary.csv", index=False, float_format="%.3f")
     seasonal.to_csv(out / "seasonal_summary.csv", index=False, float_format="%.3f")
 
-    note = notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw)
+    note = notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw, learned,
+                 other_response)
     title = f"ENGIE forecast ({case['name']}) with BESS in price equilibrium, {args.duration:g} h"
     if illustrative:
         title = "ILLUSTRATIVE, NOT A SCENARIO. " + title
     if args.damping != 1:
         title += f", SENSITIVITY response x {args.damping:g}"
+    if other_response:
+        title += f", SENSITIVITY response learned {learned}"
     yearly_figure(res, list(fleets), args.scenario, title, out / "lp_spread_revenue.png")
     years = [a for a in PROFILE_YEARS if a in set(local.dt.year)] or sorted(set(local.dt.year))[:1]
     profile_figure(hourly, list(results)[-1], args.scenario, years, comp, title, out / "lp_profile.png")
@@ -356,7 +387,8 @@ def seasons_figure(seasonal: pd.DataFrame, fleets: list[str], scenario: str, tit
     plt.close(fig)
 
 
-def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw) -> list[str]:
+def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw, learned: str,
+          other_response: bool) -> list[str]:
     """Lines written at the top of every sheet: what the numbers assume."""
     note = ["Derived from the confidential ENGIE forecast: internal use only.",
             f"Forecast case: {case['name']} ({case['file']}). {fc['baseline_assumption']}",
@@ -365,8 +397,10 @@ def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, ste
             "ENGIE's own gas assumption.",
             f"Battery: {bat.duration_hours:g} h, round-trip efficiency {bat.round_trip_efficiency:g}, "
             f"{bat.max_cycles_per_year} cycles/year; LP tranches of {step_mw:.0f} MW; "
-            "perfect foresight within each month.",
-            "Price response learned from OMIE curves Oct 2025-Nov 2026; outside that domain it is "
+            ("perfect foresight within each month." if args.horizon == "month" else
+             "one LP per DAY: only the next day's prices are known; each day starts and ends at the "
+             "boundary charge (config simulation_lp.boundary_charge)."),
+            f"Price response learned from OMIE curves {learned}; outside that domain it is "
             "extrapolated (see Coverage).",
             "revenue_price_taker = a battery that does not move prices; revenue_equilibrium = prices react.",
             "equilibrium_gap = what a MW could still gain by changing its plan (a check of the solution)."]
@@ -376,6 +410,9 @@ def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, ste
     if args.damping != 1:
         note.append(f"SENSITIVITY: price response multiplied by {args.damping:g} (existing flexibility that "
                     "would react to the batteries; not an estimate).")
+    if other_response:
+        note.append(f"SENSITIVITY to the learning period: response learned on {learned} only "
+                    "(script 13 --train); fixed inputs = medians of that period.")
     if args.scenario == GRID:
         note.append("Constant installed power per fleet (GW in Spain, in total).")
     else:
