@@ -13,6 +13,7 @@ from pce68.model.impact import (
     error_metrics,
     monthly_cv,
     parse_periods,
+    period_mask,
     periods_suffix,
     predicted_price,
     variables,
@@ -174,6 +175,15 @@ def test_parse_periods_and_suffix():
     assert periods_suffix(periods) == "20251001_20261112"
     # same suffix as with the config dates (yaml reads them as date)
     assert periods_suffix([{"start": date(2026, 1, 1), "end": date(2026, 11, 12)}]) == "20260101_20261112"
+
+
+def test_period_mask_includes_both_ends():
+    days = pd.date_range("2026-04-28", "2026-05-03").date
+    (a,) = parse_periods(["2026-04-29:2026-05-01"])
+    assert period_mask(days, a).tolist() == [False, True, True, True, False, False]
+    # works with timestamps too, and with the config's date objects
+    assert period_mask(pd.Series(pd.to_datetime(days)), {"start": date(2026, 5, 3), "end": date(2026, 5, 3)}
+                       ).tolist() == [False] * 5 + [True]
 
 
 @pytest.mark.parametrize("text", ["2026-01-01", "2026-01-01:2026-02-01:2026-03-01", "2026-03-01:2026-01-01"])

@@ -76,6 +76,13 @@ def periods_suffix(periods: list[dict]) -> str:
     return f"{start:%Y%m%d}_{end:%Y%m%d}"
 
 
+def period_mask(days, period: dict) -> np.ndarray:
+    """True for each local day of `days` that falls in `period` ({start, end}, both days included)."""
+    d = pd.to_datetime(pd.Series(days)).dt.date.to_numpy()
+    start, end = pd.Timestamp(period["start"]).date(), pd.Timestamp(period["end"]).date()
+    return np.asarray((d >= start) & (d <= end), bool)
+
+
 # ── Variables
 
 

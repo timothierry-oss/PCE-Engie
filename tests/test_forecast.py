@@ -59,6 +59,26 @@ def test_coverage_counts_hours_out_of_range():
     assert t.loc[2027, "all_in_range_pct"] == 50.0 and t.loc[2027, "all_in_range_excl_ccgt_pct"] == 75.0
 
 
+def test_fixed_assumptions_use_the_training_window_or_the_config(tmp_path):
+    from pce68.model.forecast import fixed_assumptions
+
+    days = pd.date_range("2026-01-01", "2026-01-10")
+    pd.DataFrame({"day": days.date, "gas_mibgas_es": np.arange(10.0),
+                  "co2_eur_t": 10 * np.arange(10.0)}).to_parquet(tmp_path / "fuels.parquet")
+    hours = pd.date_range("2026-01-01", "2026-01-10 23:00", freq="h", tz="UTC")
+    pd.DataFrame({"timestamp_utc": hours, "pumped_consumption": -hours.day.to_numpy(float)}).to_parquet(
+        tmp_path / "fundamentals.parquet")
+    none = {"gas_eur_mwh": None, "co2_eur_t": None, "pumped_consumption_mw": None}
+    start = pd.Timestamp("2026-01-03", tz="UTC")
+    # from 03/01 to the end of the data: days 3..10 -> values 2..9
+    assert fixed_assumptions(tmp_path, start, none) == (5.5, 55.0, -6.5)
+    # 03/01 to 05/01 included: values 2, 3, 4; pumping of days 3, 4, 5
+    assert fixed_assumptions(tmp_path, start, none, pd.Timestamp("2026-01-05", tz="UTC")) == (3.0, 30.0, -4.0)
+    # a value given in the config wins
+    given = {"gas_eur_mwh": 40.0, "co2_eur_t": None, "pumped_consumption_mw": -300.0}
+    assert fixed_assumptions(tmp_path, start, given) == (40.0, 55.0, -300.0)
+
+
 def test_select_case_defaults_to_the_first_and_refuses_unknown_names():
     import pytest
 

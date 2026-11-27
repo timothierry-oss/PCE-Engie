@@ -1,6 +1,8 @@
 """Price response to the batteries, learned from the curves, and its validation against the simulator.
 
     uv run python scripts/13_price_response.py        # parameters: config/base.yaml, section response
+    # sensitivity to the learning period (phase 3.3): learn on one period, validate on another, disjoint one
+    uv run python scripts/13_price_response.py --train 2025-10-01:2026-04-30 --test 2026-05-01:2026-11-12
 
 1. For each quarter-hour of the curves (Oct 2025 - Nov 2026) and each level of the fleet's net power, computes
    the EXACT effect on the price (pce68.model.response.response_table). Cached in
@@ -12,6 +14,11 @@
    through g. It is compared with the curve simulator (panel of scripts/08_simulate_grid.py: the truth being
    imitated) and with the previous emulator of scripts/10 (gbm_delta).
 4. Retrains on the whole period and stores the model for ENGIE's forecast (script 14).
+
+With --train and --test (two disjoint periods inside response.start/end), steps 2-3 learn on --train and test
+on --test, and step 4 keeps the model learned on --train only, saved as
+price_response_<suffix>_train<YYYYMMDD_YYYYMMDD>.joblib (script 14 --response). Outputs then go to
+reports/response/train<...>_test<...>/.
 
 Outputs (public OMIE/ESIOS data; texts in English) in reports/response/:
 
@@ -25,6 +32,7 @@ Outputs (public OMIE/ESIOS data; texts in English) in reports/response/:
 
 from __future__ import annotations
 
+import argparse
 import time
 from pathlib import Path
 
@@ -42,7 +50,7 @@ from pce68.dispatch.battery import Battery
 from pce68.dispatch.equilibrium import exact_equilibrium, marginal_prices, segments
 from pce68.dispatch.lp import plan_lp
 from pce68.features.metrics import daily_spread
-from pce68.model.impact import TZ, learning_table, z_columns
+from pce68.model.impact import TZ, learning_table, parse_periods, period_mask, periods_suffix, z_columns
 from pce68.model.response import PriceResponse, response_table
 from pce68.units import eur_mw_day_to_keur_mw_year
 
@@ -141,23 +149,43 @@ def metrics(ts, res_min, price, d, gw: float, battery_hours: float) -> dict:
 def main() -> None:
     cfg = yaml.safe_load((ROOT / "config" / "base.yaml").read_text(encoding="utf-8"))
     rs, sim = cfg["response"], cfg["simulation_lp"]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", help="learning period START:END, with --test (default: before the test)")
+    ap.add_argument("--test", help="test period START:END, disjoint from --train (default: the test months)")
+    args = ap.parse_args()
+    if (args.train is None) != (args.test is None):
+        raise SystemExit("--train and --test go together")
     proc = ROOT / cfg["data"]["processed_dir"]
     folder = ROOT / "reports" / "response"
-    folder.mkdir(parents=True, exist_ok=True)
     bat = Battery(**cfg["battery"])
     fundamentals = list(cfg["model"]["fundamentals"])
-    suffix = f"{pd.Timestamp(rs['start']):%Y%m%d}_{pd.Timestamp(rs['end']):%Y%m%d}"
+    full = {"start": rs["start"], "end": rs["end"]}
+    suffix = periods_suffix([full])
+    if args.train:
+        (train_p,), (test_p,) = parse_periods([args.train]), parse_periods([args.test])
+        if train_p["start"] <= test_p["end"] and test_p["start"] <= train_p["end"]:
+            raise SystemExit(f"--train {args.train} and --test {args.test} overlap: they must be disjoint")
+        for p in (train_p, test_p):
+            if p["start"] < pd.Timestamp(rs["start"]).date() or p["end"] > pd.Timestamp(rs["end"]).date():
+                raise SystemExit(f"period {p} outside response.start/end ({rs['start']} - {rs['end']})")
+        folder = folder / f"train{periods_suffix([train_p])}_test{periods_suffix([test_p])}"
+    folder.mkdir(parents=True, exist_ok=True)
 
     per, levels, dp = response_data(cfg, proc)
     t = z_table(per, proc, fundamentals)
     cols = z_columns(t)
     print(f"{len(t):,} periods, {len(levels)} levels, {len(cols)} z variables", flush=True)
 
-    # --- training on what comes before validation_start
-    test = (pd.to_datetime(t["day"]) >= pd.Timestamp(rs["validation_start"])).to_numpy()
+    # --- training on what comes before validation_start (or on --train)
+    if args.train:
+        train, test = period_mask(t["day"], train_p), period_mask(t["day"], test_p)
+    else:
+        test = (pd.to_datetime(t["day"]) >= pd.Timestamp(rs["validation_start"])).to_numpy()
+        train = ~test
     t0 = time.perf_counter()
-    resp = PriceResponse(cols, **rs["gbm"]).fit(t[~test].reset_index(drop=True), levels, dp[~test])
-    print(f"Training ({(~test).sum():,} training periods): {time.perf_counter() - t0:.0f} s", flush=True)
+    resp = PriceResponse(cols, **rs["gbm"]).fit(t[train].reset_index(drop=True), levels, dp[train])
+    print(f"Training ({train.sum():,} training periods, {t['day'][train].min()} - {t['day'][train].max()}): "
+          f"{time.perf_counter() - t0:.0f} s", flush=True)
 
     # --- static error on the test periods
     tp = t[test].reset_index(drop=True)
@@ -217,15 +245,20 @@ def main() -> None:
 
     figure(e2e, folder / "validation_gw.png", f"{tp['day'].min():%d/%m}–{tp['day'].max():%d/%m/%Y}")
 
-    # --- final model on the whole period
+    # --- final model: on the whole period, or the one learned on --train only
     t0 = time.perf_counter()
-    final = PriceResponse(cols, **rs["gbm"]).fit(t, levels, dp)
+    if args.train:
+        final, kept = resp, train_p
+        name = f"price_response_{suffix}_train{periods_suffix([train_p])}.joblib"
+    else:
+        final, kept = PriceResponse(cols, **rs["gbm"]).fit(t, levels, dp), full
+        name = f"price_response_{suffix}.joblib"
     # the response does not depend on the battery duration, but the end-to-end validation above used this one
     joblib.dump({"response": final, "columns": cols, "fundamentals": fundamentals, "period": suffix,
-                 "levels_mw": levels, "validation_duration_h": bat.duration_hours},
-                proc / f"price_response_{suffix}.joblib")
-    print(f"\nFinal model trained and saved ({time.perf_counter() - t0:.0f} s): "
-          f"data/processed/price_response_{suffix}.joblib")
+                 "train_start": str(kept["start"]), "train_end": str(kept["end"]),
+                 "levels_mw": levels, "validation_duration_h": bat.duration_hours}, proc / name)
+    print(f"\nFinal model ({kept['start']} - {kept['end']}) saved ({time.perf_counter() - t0:.0f} s): "
+          f"data/processed/{name}")
 
 
 def figure(e2e: pd.DataFrame, out: Path, period: str) -> None:

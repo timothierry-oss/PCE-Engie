@@ -141,20 +141,27 @@ def training_reference(proc: Path, start: pd.Timestamp) -> pd.DataFrame:
     return pd.concat([f[cols].reset_index(drop=True), price], axis=1)
 
 
-def fixed_assumptions(proc: Path, start: pd.Timestamp, assumptions: dict) -> tuple[float, float, float]:
+def fixed_assumptions(proc: Path, start: pd.Timestamp, assumptions: dict,
+                      end: pd.Timestamp | None = None) -> tuple[float, float, float]:
     """(gas €/MWh, CO2 €/t, pumped consumption MW) for the inputs the forecast does not have.
 
     Value from `assumptions` (config forecast.assumptions) or, if it is None, the median of the training
-    period.
+    period: from the day `start` (UTC) to the day `end` included, or to the end of the data if `end` is None.
     """
     fuels = pd.read_parquet(proc / "fuels.parquet")
-    fuels = fuels[pd.to_datetime(fuels["day"]) >= start.tz_localize(None)]
+    day = pd.to_datetime(fuels["day"])
+    keep = day >= start.tz_localize(None)
     fund = pd.read_parquet(proc / "fundamentals.parquet")
+    keep_fund = fund["timestamp_utc"] >= start
+    if end is not None:
+        keep &= day <= end.tz_localize(None)
+        keep_fund &= fund["timestamp_utc"] < end + pd.Timedelta(days=1)
+    fuels = fuels[keep]
     a = assumptions
     gas = a["gas_eur_mwh"] if a["gas_eur_mwh"] is not None else float(fuels["gas_mibgas_es"].median())
     co2 = a["co2_eur_t"] if a["co2_eur_t"] is not None else float(fuels["co2_eur_t"].median())
     pumping = (a["pumped_consumption_mw"] if a["pumped_consumption_mw"] is not None
-               else float(fund.loc[fund["timestamp_utc"] >= start, "pumped_consumption"].median()))
+               else float(fund.loc[keep_fund, "pumped_consumption"].median()))
     return float(gas), float(co2), float(pumping)
 
 
