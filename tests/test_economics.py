@@ -103,6 +103,9 @@ def test_max_supportable_cost_is_the_present_value_of_the_revenues():
     v, n = max_supportable_cost(2027, {**rev, 2028: float("nan")}, 0.0, 3, degradation=0.5)
     assert n == 2 and v == pytest.approx(100 + 100 * 0.25)
     assert np.isnan(max_supportable_cost(2027, {2027: float("nan")}, 0.0, 3)[0])
+    # commissioned after the last year computed: nothing covered, NaN rather than 0
+    assert max_supportable_cost(2030, {2027: 100.0}, 0.0, 3)[1] == 0
+    assert np.isnan(max_supportable_cost(2030, {2027: 100.0}, 0.0, 3)[0])
 
 
 def test_pv_cost_adds_the_discounted_fixed_costs():

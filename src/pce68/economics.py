@@ -144,12 +144,14 @@ def max_supportable_cost(install_year: int, revenue_keur_mw_year: dict, rate: fl
     """Largest total cost (k€/MW at the start of `install_year`) that 1 MW commissioned then can bear.
 
     = present value of its revenues over its life (see the header). Years without a finite revenue are skipped
-    (truncated). Returns (k€/MW, years of life counted); (NaN, 0) if no year has a revenue.
+    (truncated). Returns (k€/MW, years of life counted); (NaN, 0) if no year of its life has a revenue.
     """
     rev = {int(y): float(v) for y, v in revenue_keur_mw_year.items() if v is not None and np.isfinite(v)}
     if not rev:
         return float("nan"), 0
-    return npv_1mw(install_year, rev, 0.0, 0.0, rate, lifetime, degradation, revenue_after_eur_mw_day)
+    value, counted = npv_1mw(install_year, rev, 0.0, 0.0, rate, lifetime, degradation,
+                             revenue_after_eur_mw_day)
+    return (value, counted) if counted else (float("nan"), 0)
 
 
 def pv_cost(capex_eur_kw: float, fixed_om_eur_kw_year: float, rate: float, lifetime: int) -> float:

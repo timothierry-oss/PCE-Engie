@@ -74,7 +74,7 @@ INK, INK_2, GREY = "#0b0b0b", "#52514e", "#898781"
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 DURATION_COLOURS = {2.0: BLUE, 4.0: ORANGE}
 RAMP = ["#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
-SEQUENTIAL = LinearSegmentedColormap.from_list("blues", plt.cm.Blues(np.linspace(0.05, 0.75, 256)))
+SEQUENTIAL = LinearSegmentedColormap.from_list("blues", plt.cm.Blues(np.linspace(0.05, 0.85, 256)))
 FACTOR_LABELS = {"embedded_storage": "Batteries already in the forecast", "damping": "Damping α",
                  "horizon": "LP horizon", "duration_h": "Duration"}
 FACTOR_FR = {"embedded_storage": "batteries déjà dans la prévision (B)", "damping": "amortissement α",
@@ -91,6 +91,16 @@ def style(ax) -> None:
     ax.tick_params(colors=INK_2, labelsize=9)
 
 
+def shown(path: Path) -> Path:
+    """Path relative to the project when it is inside it."""
+    return path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+
+
+def span(window) -> str:
+    """'2027-2030', or '2027' for a single year."""
+    return f"{window[0]}" if int(window[0]) == int(window[1]) else f"{window[0]}-{window[1]}"
+
+
 def level_label(factor: str, level) -> str:
     if factor == "damping":
         return f"α {float(level):g}"
@@ -99,11 +109,13 @@ def level_label(factor: str, level) -> str:
     return str(level)
 
 
-def hatch_years(ax, years, label: bool = False) -> None:
-    """Hatches the extrapolation years (one band per year) on an axis whose x is the year."""
+def hatch_years(ax, years, label: bool = False, over: bool = False) -> None:
+    """Hatches the extrapolation years (one band per year) on an axis whose x is the year.
+
+    `over`: drawn above the plotted cells (maps), otherwise behind the lines."""
     for y in years:
-        ax.axvspan(y - 0.5, y + 0.5, facecolor="none", hatch="///", edgecolor=GREY, alpha=0.35, linewidth=0,
-                   zorder=0)
+        ax.axvspan(y - 0.5, y + 0.5, facecolor="none", hatch="///", edgecolor=INK_2 if over else GREY,
+                   alpha=0.45 if over else 0.35, linewidth=0, zorder=2 if over else 0)
     if label and len(years):
         ax.text(np.mean(years), 1.0, "extrapolation", transform=ax.get_xaxis_transform(), ha="center",
                 va="bottom", fontsize=8, color=INK_2)
@@ -118,17 +130,18 @@ def main() -> None:
     ap.add_argument("--trajectory", nargs="+", default=[],
                     help="trajectories of config forecast.trajectories to draw on the map, even illustrative")
     ap.add_argument("--case", help="forecast case of route A (default: the first one)")
+    ap.add_argument("--out", help="output folder (default: config uncertainty.output, _y<years> for a test)")
     args = ap.parse_args()
     runs = ROOT / (args.runs or u["runs"])
     window = tuple(args.window or u["window"])
     central, thr = u["central"], float(u["coverage_threshold_pct"])
     df = load_runs(runs)
-    out = ROOT / (u["output"] + runs.name.removeprefix(Path(u["runs"]).name))  # _y2027 for the test
+    out = ROOT / (args.out or u["output"] + runs.name.removeprefix(Path(u["runs"]).name))  # _y2027: test
     out.mkdir(parents=True, exist_ok=True)
     df.to_csv(out / "all_variants.csv", index=False, float_format="%.3f")
     expected = len(variants(u["factors"]))
     names = df["name"].nunique()
-    print(f"{names} of {expected} variants found in {runs.relative_to(ROOT)}; years "
+    print(f"{names} of {expected} variants found in {shown(runs)}; years "
           f"{df['year'].min()}-{df['year'].max()}; window {window[0]}-{window[1]}")
     if names < expected:
         print(f"WARNING: {expected - names} variants missing: run scripts/run_uncertainty.py first")
@@ -195,7 +208,7 @@ def main() -> None:
     if precision is not None:
         print("\nPrecision check (tranches twice finer):")
         print(precision.round(2).to_string(index=False))
-    print(f"\nSaved to {out.relative_to(ROOT)}/ (ignored by git)")
+    print(f"\nSaved to {shown(out)}/ (ignored by git)")
 
 
 def tornado_figure(points: list[dict], central: dict, duration: float, thr: float, out: Path) -> None:
@@ -214,8 +227,8 @@ def tornado_figure(points: list[dict], central: dict, duration: float, thr: floa
             for level, v in r["levels"].items():
                 if not np.isfinite(v) or str(level) == str(central.get(r["factor"])):
                     continue  # the central level is the vertical line
-                ax.annotate(f"{level_label(r['factor'], level)}: {v:.1f}", (v, y), xytext=(0, 10),
-                            textcoords="offset points", ha="center", fontsize=7, color=INK_2)
+                ax.annotate(f"{level_label(r['factor'], level)}: {v:.1f}", (v, y + 0.23), xytext=(0, 2),
+                            textcoords="offset points", ha="center", va="bottom", fontsize=7, color=INK_2)
             if r["not_computed"]:
                 missing = ", ".join(level_label(r["factor"], k) for k in r["not_computed"])
                 ax.annotate(f"not computed: {missing}", (r["high"], y), xytext=(6, -3),
@@ -229,6 +242,7 @@ def tornado_figure(points: list[dict], central: dict, duration: float, thr: floa
         pad = 0.15 * (hi - lo) if hi > lo else 1.0
         ax.set_xlim(lo - pad, hi + pad)
         style(ax)
+        ax.set_axisbelow(True)
         ax.grid(axis="x", color="#e6e5e0", linewidth=0.8)
         ax.grid(axis="y", visible=False)
         if np.isfinite(p["coverage"]) and p["coverage"] < thr:
@@ -272,7 +286,7 @@ def fan_figure(fan: pd.DataFrame, window, in_window: list[int], thr: float, per_
                         textcoords="offset points", va="center", fontsize=9, color=INK)
     ax.set_ylim(bottom=0)
     ax.set_xlabel("GW of batteries installed in Spain (in total)", fontsize=9, color=INK_2)
-    ax.set_ylabel(f"Revenue per MW, mean {window[0]}-{window[1]} (k€/MW/year)", fontsize=9, color=INK_2)
+    ax.set_ylabel(f"Revenue per MW, mean {span(window)} (k€/MW/year)", fontsize=9, color=INK_2)
     ax.legend(frameon=False, fontsize=8, loc="upper right")
     style(ax)
     note = (f"Band: min-max over the {per_duration} variants of each duration (storage already in the "
@@ -282,7 +296,7 @@ def fan_figure(fan: pd.DataFrame, window, in_window: list[int], thr: float, per_
         note += (f" Window includes extrapolation years (coverage < {thr:g}%): "
                  + ", ".join(map(str, in_window)) + ".")
     fig.text(0.01, 0.01, note, fontsize=7, color=INK_2, wrap=True)
-    fig.suptitle(f"Revenue per MW against the fleet size, every variant (mean {window[0]}-{window[1]})",
+    fig.suptitle(f"Revenue per MW against the fleet size, every variant (mean {span(window)})",
                  x=0.01, ha="left", fontsize=11, color=INK)
     fig.tight_layout(rect=(0, 0.07, 1, 0.94))
     fig.savefig(out, dpi=150, facecolor="white")
@@ -341,7 +355,7 @@ def heatmap_figure(c: pd.DataFrame, extrapolation: list[int], trajectories: dict
         if len(years) > 1 and len(gws) > 1:
             cs = ax.contour(years, gws, t.to_numpy(), levels=levels, colors=INK, linewidths=0.7)
             ax.clabel(cs, fmt="%g", fontsize=7)
-        hatch_years(ax, [y for y in extrapolation if y in set(years.astype(int))], label=True)
+        hatch_years(ax, [y for y in extrapolation if y in set(years.astype(int))], label=True, over=True)
         for (label, gw), colour in zip(trajectories.items(), [ORANGE, INK, GREY], strict=False):
             s = gw[gw.index.isin(years.astype(int))]
             ax.plot(s.index, s.to_numpy(), color=colour, linewidth=2, marker="o", markersize=4, label=label)
@@ -419,13 +433,14 @@ def model_figure(t: pd.DataFrame, coverage: pd.Series, extrapolation: list[int],
     gws = sorted(t["gw"].unique())
     colours = dict(zip(gws, RAMP[1:] if len(gws) <= 3 else RAMP, strict=False))
     base = t[t["gw"] == gws[0]]
-    axes[0].plot(base["year"], base["spread_E"], color=INK, linewidth=2)
+    axes[0].plot(base["year"], base["spread_E"], color=INK, linewidth=2, marker="s", markersize=4)
     for g in gws:
         s = t[t["gw"] == g]
         for ax, b, a in ((axes[0], "spread_route_b", "spread_route_a"),
                          (axes[1], "revenue_route_b_keur_mw_year", "revenue_route_a_keur_mw_year")):
             ax.plot(s["year"], s[b], color=colours[g], linewidth=2, marker="o", markersize=4)
-            ax.plot(s["year"], s[a], color=colours[g], linewidth=1.6, linestyle="--")
+            ax.plot(s["year"], s[a], color=colours[g], linewidth=1.6, linestyle="--", marker="x",
+                    markersize=5)
     axes[0].set_title("Mean daily spread (€/MWh)", loc="left", fontsize=10, color=INK)
     axes[1].set_title("Revenue per MW (k€/MW/year)", loc="left", fontsize=10, color=INK)
     years = coverage.index.to_numpy(int)
@@ -439,11 +454,13 @@ def model_figure(t: pd.DataFrame, coverage: pd.Series, extrapolation: list[int],
     for i, ax in enumerate(axes):
         hatch_years(ax, [y for y in extrapolation if y in set(years)], label=i == 0)
         style(ax)
+    axes[2].set_xlim(t["year"].min() - 0.6, t["year"].max() + 0.6)
+    axes[2].set_xticks(sorted(t["year"].unique()))
     handles = ([Line2D([], [], color=colours[g], linewidth=2, label=f"{g:g} GW") for g in gws]
                + [Line2D([], [], color=INK_2, linewidth=2, marker="o", label="Route B (LP + price response)"),
                   Line2D([], [], color=INK_2, linewidth=1.6, linestyle="--",
-                         label="Route A (emulator gbm Δ, price taker)"),
-                  Line2D([], [], color=INK, linewidth=2, label="ENGIE forecast (spread only)")])
+                         marker="x", label="Route A (emulator gbm Δ, price taker)"),
+                  Line2D([], [], color=INK, linewidth=2, marker="s", label="ENGIE forecast (spread only)")])
     axes[0].legend(handles=handles, frameon=False, fontsize=8, ncol=2, loc="upper right")
     fig.suptitle("Model uncertainty: route A against route B (central case, 2 h); hatched = extrapolation",
                  x=0.01, ha="left", fontsize=11, color=INK)
@@ -477,8 +494,16 @@ def fr(x: float, digits: int = 1) -> str:
     return f"{x:.{digits}f}".replace(".", ",") if np.isfinite(x) else "n.c."
 
 
+def values_fr(lo: float, hi: float, digits: int = 1, sign: bool = False) -> str:
+    """'de a à b', or the single value when they are equal (French notation)."""
+    def f(x: float) -> str:
+        return ("+" if sign and x > 0 else "") + fr(x, digits)
+
+    return f(lo) if fr(lo, digits) == fr(hi, digits) else f"de {f(lo)} à {f(hi)}"
+
+
 def claim_fr(k: str, c: dict, window) -> str:
-    w = f"moyenne {window[0]}-{window[1]}"
+    w = f"moyenne {span(window)}"
     if k == "1":
         return (f"Le revenu par MW à {c['drop_to_gw']:g} GW est inférieur d'au moins {c['drop_pct']:g} % à "
                 f"celui à {c['drop_from_gw']:g} GW ({w})")
@@ -506,8 +531,8 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
     lines = ["# Synthèse des incertitudes (phase 5)", "",
              "CONFIDENTIEL : chiffres tirés de la prévision ENGIE, usage interne. Généré par "
              f"`scripts/16_uncertainty.py` le {date.today():%d/%m/%Y}, à partir de {n} variantes sur {total} "
-             f"(`{runs.relative_to(ROOT)}`), années {df['year'].min()} à {df['year'].max()}.", "",
-             f"## Chiffres clés : revenu par MW, moyenne {window[0]}-{window[1]} (k€/MW/an)", "",
+             f"(`{shown(runs)}`), années {df['year'].min()} à {df['year'].max()}.", "",
+             f"## Chiffres clés : revenu par MW, moyenne {span(window)} (k€/MW/an)", "",
              "Cas central (pas de batteries dans la prévision, α = 1, LP au mois) et, entre crochets, "
              "le minimum et le maximum sur les variantes.", "",
              "| GW installés | 2 h | 4 h |", "|---|---|---|"]
@@ -525,7 +550,8 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
             continue
         t, c = p["table"], p["centre"]
         top = t.iloc[0]
-        rest = "; ".join(f"{FACTOR_FR[r['factor']]} {fr(r['width'])}" for _, r in t.iloc[1:].iterrows())
+        rest = " ; ".join(f"{FACTOR_FR[r['factor']]} ({fr(r['width'])} k€/MW/an)"
+                          for _, r in t.iloc[1:].iterrows())
         low_coverage = np.isfinite(p["coverage"]) and p["coverage"] < thr
         flag = f" Année en extrapolation (couverture {fr(p['coverage'], 0)} %)." if low_coverage else ""
         lines.append(f"- {p['gw']:g} GW en {p['year']} : revenu central {fr(c)} k€/MW/an. Le facteur le plus "
@@ -533,12 +559,13 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
                      f"{fr(top['high'])} (amplitude {fr(top['width'])} k€/MW/an, soit "
                      f"{fr(100 * top['width'] / c, 0)} % du central). Ensuite : {rest}.{flag}")
     robust = claims[claims["status"] == "robust"]
-    other = claims[claims["status"] != "robust"]
+    unknown = claims[claims["status"] == "not evaluable"]
+    other = claims[~claims["status"].isin(["robust", "not evaluable"])]
     lines += ["", f"## Conclusions robustes (vraies dans toutes les variantes ; {n} sur {total} calculées)",
               ""]
     for _, r in robust.iterrows():
         lines.append(f"- {claim_fr(r['claim'], u['claims'], window)} : vraie dans "
-                     f"{r['true']}/{r['variants']} ; valeurs de {fr(r['value_min'])} à {fr(r['value_max'])}.")
+                     f"{r['true']}/{r['variants']} ; valeurs {values_fr(r['value_min'], r['value_max'])}.")
     if robust.empty:
         lines.append("- Aucune.")
     lines += ["", "## Conclusions qui dépendent d'un facteur", ""]
@@ -551,8 +578,14 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
                   .replace("not evaluable in", "non évaluable dans").replace("not evaluable", "non évaluable")
                   .replace("no single factor", "aucun facteur seul"))
         lines.append(f"- {claim_fr(r['claim'], u['claims'], window)} : vraie dans "
-                     f"{r['true']}/{r['variants']} (évaluable dans {r['evaluable']}) ; {status} ; valeurs de "
-                     f"{fr(r['value_min'])} à {fr(r['value_max'])}.")
+                     f"{r['true']}/{r['variants']} (évaluable dans {r['evaluable']}) ; {status} ; valeurs "
+                     f"{values_fr(r['value_min'], r['value_max'])}.")
+    if other.empty:
+        lines.append("- Aucune.")
+    if len(unknown):
+        lines += ["", "## Conclusions non évaluables avec ces résultats", ""]
+        lines += [f"- {claim_fr(r['claim'], u['claims'], window)} : années ou parcs non calculés."
+                  for _, r in unknown.iterrows()]
     lines += ["", "## Incertitude de modèle et précision", ""]
     if extrapolation:
         gaps = len(extrapolation) != extrapolation[-1] - extrapolation[0] + 1
@@ -563,13 +596,13 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
         when = f" après {window[1]}" if len(after) else ""
         for g, s in (after if len(after) else model).groupby("gw"):
             pct = s["revenue_a_vs_b_pct"]
-            lines.append(f"- Route A contre route B à {g:g} GW{when} : revenu de la route A de "
-                         f"{fr(pct.min(), 0)} % à {fr(pct.max(), 0)} % par rapport à la route B.")
+            lines.append(f"- Route A contre route B à {g:g} GW{when} : revenu de la route A "
+                         f"{values_fr(pct.min(), pct.max(), 0, sign=True)} % par rapport à la route B.")
     if precision is not None and len(precision):
         where = ", ".join(f"{g:g} GW en {y}" for y, g in zip(precision["year"], precision["gw"], strict=True))
         change = precision["revenue_change_pct"]
         lines.append(f"- Tranches deux fois plus fines ({precision['step_gw_fine'].iloc[0]:g} GW) : le "
-                     f"revenu bouge de {fr(change.min())} % à {fr(change.max())} % ({where}).")
+                     f"revenu bouge {values_fr(change.min(), change.max(), sign=True)} % ({where}).")
     lines += ["", "## À garder en tête", "",
               "- B(t) « estimé » est une borne haute supposée : le déficit du bilan peut venir d'une "
               "production absente du fichier. La réponse du prix, apprise sur un marché presque sans "
