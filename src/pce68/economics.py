@@ -156,3 +156,9 @@ def pv_cost(capex_eur_kw: float, fixed_om_eur_kw_year: float, rate: float, lifet
     """Total cost of 1 MW at commissioning (k€/MW): capex + present value of the fixed O&M over its life."""
     require(capex_eur_kw=capex_eur_kw, fixed_om_eur_kw_year=fixed_om_eur_kw_year)
     return float(capex_eur_kw) + float(fixed_om_eur_kw_year) / annuity_factor(rate, int(lifetime))
+
+
+def cost_band(capex_eur_kw: float, fixed_om_eur_kw_year: float, rates, lifetime: int) -> tuple[float, float]:
+    """Lowest and highest `pv_cost` of a published cost over the discount `rates` (k€/MW at commissioning)."""
+    values = [pv_cost(capex_eur_kw, fixed_om_eur_kw_year, r, lifetime) for r in rates]
+    return min(values), max(values)

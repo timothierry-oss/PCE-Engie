@@ -112,3 +112,12 @@ def test_pv_cost_adds_the_discounted_fixed_costs():
     assert pv_cost(300.0, 10.0, 0.07, 10) == pytest.approx(300 + sum(10 / 1.07 ** t for t in range(1, 11)))
     with pytest.raises(ValueError, match="capex"):
         pv_cost(None, 10.0, 0.07, 10)
+
+
+def test_cost_band_spans_the_discount_rates():
+    from pce68.economics import cost_band, pv_cost
+
+    lo, hi = cost_band(300.0, 10.0, [0.05, 0.09], 15)
+    assert lo == pytest.approx(pv_cost(300.0, 10.0, 0.09, 15))
+    assert hi == pytest.approx(pv_cost(300.0, 10.0, 0.05, 15))
+    assert cost_band(300.0, 0.0, [0.05, 0.09], 15) == (300.0, 300.0)
