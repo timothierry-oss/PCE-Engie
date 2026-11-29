@@ -50,6 +50,22 @@ Validation historique de la période d'apprentissage (données publiques ; déta
 
 La méthode sous-estime donc toujours le revenu à fort parc, et d'autant plus que la saison n'a pas été vue à l'apprentissage. À 2 et 5 GW, l'écart reste entre −8 % et +1 %.
 
+## Incertitudes
+
+ENGIE n'a pas encore répondu à plusieurs questions qui changent les résultats. Plutôt que d'attendre, chaque inconnue devient un paramètre, chaque paramètre une fourchette, et toutes les combinaisons sont calculées : 24 variantes de la route B sur la grille de 9 GW (`make uncertainty`, fiche [16](fiches/16_uncertainty.md)). Quand ENGIE répondra, il suffira de lire la bonne case. Le script 16 dit aussi quelles conclusions restent vraies dans toutes les variantes ; les autres sont classées « dépend de… », avec le facteur responsable.
+
+| Inconnue | Pourquoi on n'est pas sûrs | Dans quel sens ça peut jouer | Comment le code l'encadre |
+|---|---|---|---|
+| Batteries déjà présentes dans la prévision, B(t) | Le bilan horaire de la prévision ne boucle pas : de l'énergie apparaît le soir sans source, comme si des batteries déchargeaient (contrôles de la prévision, locaux). Mais le déficit peut aussi venir d'une production absente du fichier. | Si la prévision contient déjà B GW, nos scénarios de X GW en comptent une partie deux fois. Un scénario de X GW au total n'en ajoute alors que X − B : moins de cannibalisation ajoutée à X donné. **Limite** : la réponse du prix a été apprise sur 2025-2026, un marché presque sans batteries ; appliquée à une prévision qui contient déjà du stockage, elle surestime probablement l'effet de chaque GW ajouté. | `forecast.embedded_storage` : `none` (0 GW, hypothèse de base), `estimated` (déficit journalier moyen ÷ durée de la batterie, **borne haute supposée**, `data/processed/controles/implied_storage.csv`) ou `manual` (valeurs d'ENGIE, à `null`). Si X ≤ B, l'année est marquée `already_in_forecast` et non calculée. Colonnes `installed_gw_total` et `added_gw`. |
+| Flexibilité existante (α) | Les courbes OMIE gardent fixes le pompage, l'hydraulique, l'écrêtement et les échanges, qui réagiraient en réalité aux batteries. | L'effet des batteries sur les prix est probablement surestimé : α < 1 l'atténue et relève le revenu par MW. | `response.damping` : 1, 0,75 et 0,5. C'est une sensibilité, pas une estimation. |
+| Durée des batteries | Les projets espagnols sont surtout de 2 h ; seule la durée de 2 h a été validée sur les courbes. | Une batterie de 4 h déplace plus d'énergie par MW : elle gagne plus tant que le parc est petit, mais cannibalise davantage à fort parc. Le point de bascule est donné par le script 16 (conclusion 2). | 2 h et 4 h. |
+| Prévision des prix par les batteries | Le LP au mois suppose une prévision parfaite du mois : c'est un plafond de revenu. | Le LP jour par jour, qui ne connaît que les prix du lendemain, donne un revenu plus faible. | Horizon `month` et `day`. |
+| Trajectoire de GW | La trajectoire du PNIEC est à fournir. | Le revenu d'une année dépend des GW installés cette année-là. | Carte année × GW du script 16 : on y lit le revenu de n'importe quelle trajectoire. `forecast.trajectories` y est tracée dès qu'elle est remplie. |
+| Coûts d'une batterie | Non fournis. | Décident de la rentabilité. | Script 15 : **coût maximal supportable**, la valeur actuelle des revenus d'1 MW mis en service l'année Y. ENGIE n'a qu'à le comparer à ses coûts. Taux d'actualisation (5, 7 et 9 % réels), durées de vie (10 et 15 ans) et dégradation (0) : `economics.calculation_grid`, des **hypothèses de calcul, pas des données**. Les coûts publiés de la revue de littérature vont dans `economics.published_costs` et sont tracés en bandes. Les revenus s'arrêtent en 2040 : les sorties disent combien d'années de vie sont couvertes. |
+| Modèle hors du domaine d'apprentissage | Après 2030, la prévision sort largement des valeurs vues en 2025-2026 (plus de solaire et d'éolien, moins de nucléaire). | Inconnu : la route A (émulateur) et la route B s'écartent. | Figure route A contre route B du script 16, avec la couverture du domaine ; les années où moins de 50 % des heures sont dans le domaine sont hachurées « extrapolation ». |
+
+Précision de l'équilibre : `make precision` relance le cas central avec des tranches deux fois plus fines (0,125 GW) sur 2027 et 2030 ; le script 16 compare les revenus à 10 et 17 GW.
+
 ## Installation (macOS)
 
 ```bash
@@ -66,7 +82,7 @@ uv run ruff check .               # lint
 
 ## Ordre de lancement
 
-Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make test`). Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
+Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make uncertainty`, `make precision`, `make test`). Les durées ont été mesurées le 26/11/2026 (le 29/11 pour les incertitudes) sur un MacBook M1 de 8 Go.
 
 | Étape | Commande `uv run python scripts/…` | Durée |
 |---|---|---|
@@ -86,6 +102,8 @@ Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`
 | Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--damping 0.5 --gw 5 10 17] [--case …]` | 10 min pour la grille de 9 GW en 2 h, 11 min en 4 h |
 | Sensibilités (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Rentabilité | `15_profitability.py [--duration 4]` | quelques secondes |
+| Incertitudes (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | environ 3,5 à 4 h, ou 2,5 h avec `--jobs 2` (estimation) ; test `--years 2027` : 13 min |
+| Précision (`make precision`) | `14_lp_forecast.py --years 2027 2030 --step-gw 0.125` | environ 5 min |
 
 Le script 14 accepte trois options :
 - `--scenario grid`, la valeur par défaut, calcule les puissances constantes de `forecast.gw` (1 à 17 GW) ;
@@ -99,7 +117,8 @@ Le script 14 accepte trois options :
 | `reports/validation/`, `simulation/`, `simulation_lp/`, `grid/`, `model/`, `response/` | Sorties des scripts 03 à 13 (données publiques OMIE, ESIOS, MIBGAS) | versionné, régénéré par les scripts, jamais édité à la main |
 | `data/processed/forecast_lp/<cas>_<durée>h_<scénario>/` | Route B sur la prévision ENGIE | **confidentiel**, ignoré |
 | `data/processed/forecast_adjusted/<cas>/` | Contre-vérification sur la prévision ENGIE | **confidentiel**, ignoré |
-| `data/processed/profitability/<cas>_<durée>h/` | Revenus moyen et marginal, seuil de rentabilité, VAN | **confidentiel**, ignoré |
+| `data/processed/profitability/<cas>_<durée>h/` | Revenus moyen et marginal, coût maximal supportable, seuil de rentabilité, VAN | **confidentiel**, ignoré |
+| `data/processed/forecast_lp/uncertainty/<variante>/`, `data/processed/uncertainty/` | Grille d'incertitudes et sa synthèse (`summary.md`) | **confidentiel**, ignoré |
 
 Ouvrir un Excel : `open -a "Microsoft Excel" reports/simulation_lp/simulation_lp_20260901_20260914.xlsx`. Ce sont des sorties : en faire une copie pour travailler, et fermer Excel avant de relancer un script.
 

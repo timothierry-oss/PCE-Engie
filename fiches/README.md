@@ -2,7 +2,7 @@
 
 Une fiche par script, à lire avant d'ouvrir le code. Chaque fiche dit à quoi sert le script, ce qu'il lit et ce qu'il produit, ses hypothèses, la commande à lancer et sa durée. Les durées ont été mesurées le 26/11/2026 sur un MacBook M1 de 8 Go.
 
-**Ordre de lancement :** 01 → 02 → 03 → 07 → 09 → 08 → 10 → 11 → 13 → 12 → 14 → 15. Les scripts 04, 05 et 06 sont des analyses indépendantes.
+**Ordre de lancement :** 01 → 02 → 03 → 07 → 09 → 08 → 10 → 11 → 13 → 12 → 14 → 15 → 16 (grille d'incertitudes, puis synthèse). Les scripts 04, 05 et 06 sont des analyses indépendantes.
 
 | Étape du client | Scripts |
 |---|---|
@@ -11,7 +11,7 @@ Une fiche par script, à lire avant d'ouvrir le code. Chaque fiche dit à quoi s
 | Étape 1 : simuler l'effet des batteries sur l'historique | [08](08_simulate_grid.md) |
 | Étape 2 : apprendre une approximation | [10](10_impact_model.md), [11](11_compare_models.md), [13](13_price_response.md) |
 | Étape 3 : appliquer à la prévision ENGIE | [14](14_lp_forecast.md) (référence), [12](12_adjust_forecast.md) (contre-vérification) |
-| Recommandations | [15](15_profitability.md) |
+| Recommandations | [15](15_profitability.md), [16](16_uncertainty.md) (incertitudes et conclusions robustes) |
 
 **Correspondance avec les anciens noms espagnols :** [glossaire_es_en.md](glossaire_es_en.md).
 

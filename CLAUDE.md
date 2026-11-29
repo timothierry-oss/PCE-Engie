@@ -51,7 +51,9 @@ src/pce68/dispatch/equilibrium.py    LP en équilibre avec la réponse du prix :
 src/pce68/model/impact.py            étapes 2-3 du document client : variables z, ridge et gradient boosting de
                                      y = p^X/p0 ou delta, validation par mois, adjust_forecast (p' = ŷ · p^E)
 src/pce68/model/response.py          réponse du prix à la puissance nette du parc (g(d, z), croissante, interpolée)
-src/pce68/model/forecast.py          prévision ENGIE (forecast_base_case.xlsx) -> entrées des modèles, couverture
+src/pce68/model/forecast.py          prévision ENGIE (forecast_base_case.xlsx) -> entrées des modèles, couverture,
+                                     stockage implicite B(t) (implied_storage, embedded_storage_gw)
+src/pce68/uncertainty.py             grille d'incertitudes (phase 5) : variantes, tornade, conclusions robustes
 src/pce68/excel.py                   mise en forme des tableaux Excel
 scripts/01_download_omie.py          prix OMIE -> data/processed/omie_prices.parquet
 scripts/02_download_curves.py        courbes, réduites en parquet -> data/processed/curves/
@@ -67,6 +69,9 @@ scripts/11_compare_models.py         compare les entraînements du 10 sur les M�
 scripts/12_adjust_forecast.py        émulateur appliqué à la prévision ENGIE -> data/processed/forecast_adjusted/ (CONFIDENTIEL)
 scripts/13_price_response.py         réponse du prix + validation contre le simulateur -> reports/response/
 scripts/14_lp_forecast.py            LP + réponse du prix sur la prévision ENGIE -> data/processed/forecast_lp/ (CONFIDENTIEL)
+scripts/15_profitability.py          revenus moyen et marginal, coût maximal supportable -> data/processed/profitability/
+scripts/run_uncertainty.py           lance les 24 variantes du 14 (reprise possible) -> forecast_lp/uncertainty/
+scripts/16_uncertainty.py            synthèse des incertitudes -> data/processed/uncertainty/ (CONFIDENTIEL)
 tests/                               pytest, un fichier par module
 ```
 
@@ -100,7 +105,12 @@ uv run python scripts/14_lp_forecast.py --duration 4                            
 uv run python scripts/14_lp_forecast.py --scenario illustrative_test                  # trajectoire (~2,5 min)
 uv run python scripts/14_lp_forecast.py --damping 0.5 --gw 5 10 17                    # sensibilité alpha
 uv run python scripts/14_lp_forecast.py --years 2027 2028                             # test rapide
-uv run python scripts/15_profitability.py [--duration 4]                              # rentabilité
+uv run python scripts/15_profitability.py [--duration 4] [--uncertainty]              # rentabilité
+uv run python scripts/14_lp_forecast.py --embedded-storage estimated                  # B(t) déjà dans la prévision
+uv run python scripts/run_uncertainty.py [--years 2027] [--jobs 2]                    # grille d'incertitudes
+uv run python scripts/16_uncertainty.py [--runs … --window 2027 2027]                 # synthèse
+caffeinate -is make uncertainty                                                       # grille complète (une nuit)
+make precision                                                                        # tranches 2 fois plus fines
 make all | make data | make simulation | make models | make forecast | make test      # raccourcis
 ```
 
@@ -146,10 +156,19 @@ Fait les 26 et 27/11/2026, sur la branche `ameliorations-equipe`, sans rien pous
 - fichiers obsolètes de `data/processed/` supprimés avec l'accord de Paul ;
 - l'historique de la branche a été réécrit (avec l'accord de Paul) pour retirer d'un commit des chiffres tirés de la prévision.
 
-Il reste : les réponses d'ENGIE (ci-dessous), puis le rapport et la soutenance. Ne rien pousser sans l'accord de Paul.
+Fait le 29/11/2026 (**phase 5 : encadrer les incertitudes** sans attendre ENGIE), sans rien pousser :
+- **5.1** B(t), les batteries déjà dans la prévision : `implied_storage` (déficit du bilan horaire, imports comptés en production, borne haute supposée), `forecast.embedded_storage` (`none` / `estimated` / `manual`), script 14 `--embedded-storage`. Avec B > 0, X GW au total = X − B ajoutés ; X ≤ B marqué `already_in_forecast`. B = déficit ÷ durée de la batterie simulée (décision de Paul : même énergie en 2 h et en 4 h).
+- **5.2** grille de 24 variantes (`run_uncertainty.py`, `make uncertainty`), testée sur 2027 (24/24 réussies, 13 min avec `--jobs 2`). Contrôle de précision : `make precision`.
+- **5.3** synthèse `16_uncertainty.py` : tornade, éventail, carte année × GW, route A contre route B, conclusions robustes, `summary.md`.
+- **5.4** coût maximal supportable (script 15) ; `economics.calculation_grid` (5, 7 et 9 % ; 10 et 15 ans ; dégradation 0) validée par Paul comme hypothèses de calcul ; `published_costs` vide.
+- **5.5** fiche 16, fiches 14 et 15, README français et anglais (section « Incertitudes »).
+
+Il reste :
+- **lancer la grille complète** (environ 2,5 h avec `--jobs 2`, accord de Paul nécessaire : plus de 30 min) : `caffeinate -is make uncertainty`, Mac branché, capot ouvert ;
+- les réponses d'ENGIE (ci-dessous), puis le rapport et la soutenance. Ne rien pousser sans l'accord de Paul.
 
 Questions ouvertes pour ENGIE :
-- La prévision contient-elle des batteries ?
+- La prévision contient-elle des batteries ? (si oui, remplir `forecast.embedded_storage.manual`)
 - Quelle trajectoire de GW utiliser ?
 - Quels coûts pour une batterie de 2 h et de 4 h ?
 - Peut-on modéliser δ plutôt que y ?

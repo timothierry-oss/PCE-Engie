@@ -16,9 +16,12 @@
 - `--years` : une partie des années.
 - `--response 20251001_20261112_train20251001_20260430` : une réponse apprise sur une seule période (script 13 `--train`), pour la sensibilité à la période d'apprentissage. Le gaz, le CO2 et le pompage fixés sont alors les médianes de cette période.
 - `--horizon day` : un LP par jour au lieu d'un par mois. Le parc ne connaît que les prix du lendemain, comme sur le marché journalier, et chaque jour commence et finit à 50 % de charge. C'est une borne plus prudente que le mois en prévision parfaite.
+- `--embedded-storage estimated` (ou `manual`) : batteries déjà présentes dans la prévision, B(t) (phase 5.1, `forecast.embedded_storage`). Un parc de X GW est alors X GW installés **au total** : seuls X − B(t) GW sont ajoutés à la prévision, et les années où X ≤ B(t) sont marquées `already_in_forecast` et non calculées. `estimated` = déficit journalier moyen du bilan horaire de la prévision ÷ durée de la batterie : une **borne haute supposée**, écrite dans `data/processed/controles/implied_storage.csv`. Limite : la réponse du prix, apprise sur un marché presque sans batteries, surestime probablement l'effet de chaque GW ajouté.
+- `--step-gw 0.125` : tranches du LP plus fines que `forecast.step_gw` (contrôle de précision, `make precision`).
+- `--out <dossier>` : dossier de sortie choisi (utilisé par `run_uncertainty.py`). Avec `--years`, le nom de la variante prend le suffixe `_y<années>` : un test n'écrase plus jamais un calcul complet.
 
 **Sorties.** `data/processed/forecast_lp/<variante>/` (confidentiel) :
-- le résumé annuel, en €/MW/jour et en k€/MW/an ;
+- le résumé annuel, en €/MW/jour et en k€/MW/an, avec les GW installés au total (`installed_gw_total`), déjà dans la prévision (`embedded_gw`) et ajoutés (`added_gw`), et le statut de la ligne (`status`) ;
 - les synthèses mensuelle et saisonnière ;
 - les diagnostics d'équilibre, en % et en €/MW/jour ;
 - la couverture du domaine d'apprentissage ;

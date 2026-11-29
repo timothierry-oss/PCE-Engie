@@ -46,6 +46,22 @@ Historical validation of the learning period (public data; details in [fiches/13
 
 The method therefore always underestimates the revenue of large fleets, more so when the tested season was not seen in training. At 2 and 5 GW the difference stays between −8 % and +1 %.
 
+## Uncertainties
+
+ENGIE has not yet answered several questions that change the results. Rather than wait, each unknown becomes a parameter, each parameter a range, and every combination is computed: 24 variants of route B on the 9 GW grid (`make uncertainty`, fiche [16](fiches/16_uncertainty.md), in French). When ENGIE answers, the right cell only has to be read. Script 16 also says which conclusions hold in every variant; the others are classed "depends on…", with the factor responsible.
+
+| Unknown | Why we are not sure | Which way it can play | How the code brackets it |
+|---|---|---|---|
+| Batteries already in the forecast, B(t) | The forecast's hourly balance does not close: energy appears in the evening with no source, as if batteries were discharging (local checks of the forecast). But the deficit may also come from generation missing from the file. | If the forecast already holds B GW, our X GW scenarios count part of them twice. A scenario of X GW in total then adds only X − B: less added cannibalisation at a given X. **Limit**: the price response was learned on 2025-2026, a market almost without batteries; on a forecast that already holds storage it probably overstates the effect of each GW added. | `forecast.embedded_storage`: `none` (0 GW, baseline), `estimated` (mean daily deficit ÷ battery duration, an **assumed upper bound**, `data/processed/controles/implied_storage.csv`) or `manual` (ENGIE's values, `null` for now). If X ≤ B, the year is marked `already_in_forecast` and not computed. Columns `installed_gw_total` and `added_gw`. |
+| Existing flexibility (α) | OMIE's curves keep pumped hydro, hydro, curtailment and interconnections fixed; in reality they would react to the batteries. | The batteries' effect on prices is probably overestimated: α < 1 damps it and raises the revenue per MW. | `response.damping`: 1, 0.75 and 0.5. A sensitivity, not an estimate. |
+| Battery duration | Spanish projects are mostly 2 h; only 2 h was validated against the curves. | A 4 h battery shifts more energy per MW: it earns more while the fleet is small but cannibalises more in a large fleet. Script 16 gives the crossover (conclusion 2). | 2 h and 4 h. |
+| Price foresight of the batteries | The monthly LP assumes perfect foresight of the month: a revenue ceiling. | The daily LP, which only knows the next day's prices, gives a lower revenue. | Horizon `month` and `day`. |
+| GW trajectory | The PNIEC trajectory is still to be provided. | The revenue of a year depends on the GW installed that year. | Year × GW map of script 16: the revenue of any trajectory can be read from it. `forecast.trajectories` is drawn on it as soon as it is filled in. |
+| Battery costs | Not provided. | They decide profitability. | Script 15: **maximum supportable cost**, the present value of the revenues of 1 MW commissioned in year Y. ENGIE only has to compare it with its own costs. Discount rates (5, 7 and 9 % real), lifetimes (10 and 15 years) and degradation (0): `economics.calculation_grid`, **calculation assumptions, not data**. Published costs from the literature review go to `economics.published_costs` and are drawn as bands. Revenues stop in 2040: the outputs say how many years of life are covered. |
+| Model outside its training domain | After 2030 the forecast leaves the values seen in 2025-2026 by far (more solar and wind, less nuclear). | Unknown: route A (emulator) and route B diverge. | Route A vs route B figure of script 16, with the domain coverage; years with fewer than 50 % of the hours within the domain are hatched "extrapolation". |
+
+Precision of the equilibrium: `make precision` reruns the central case with LP tranches twice finer (0.125 GW) on 2027 and 2030; script 16 compares the revenues at 10 and 17 GW.
+
 ## Set-up (macOS)
 
 ```bash
@@ -62,7 +78,7 @@ uv run ruff check .               # lint
 
 ## Running order
 
-Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make test`. Durations were measured on a MacBook M1 (8 GB); details per script are in [fiches/](fiches/README.md) (in French).
+Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make uncertainty`, `make precision`, `make test`. Durations were measured on a MacBook M1 (8 GB); details per script are in [fiches/](fiches/README.md) (in French).
 
 | Stage | Command `uv run python scripts/…` | Duration |
 |---|---|---|
@@ -79,6 +95,8 @@ Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `m
 | Reference (stage 3) | `14_lp_forecast.py [--scenario grid\|<trajectory>] [--duration 4] [--damping 0.5 --gw 5 10 17]` | 10 min for the 9-GW grid |
 | Sensitivities (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Profitability | `15_profitability.py [--duration 4]` | seconds |
+| Uncertainties (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | about 3.5 to 4 h, or 2.5 h with `--jobs 2` (estimate); `--years 2027` test: 13 min |
+| Precision (`make precision`) | `14_lp_forecast.py --years 2027 2030 --step-gw 0.125` | about 5 min |
 
 ## Where the outputs are
 
@@ -87,7 +105,8 @@ Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `m
 | `reports/` (validation, simulation, simulation_lp, grid, model, response) | Outputs of scripts 03 to 13 (public OMIE, ESIOS, MIBGAS data) | versioned, regenerated by the scripts, never edited by hand |
 | `data/processed/forecast_lp/<case>_<duration>h_<scenario>/` | Route B on the ENGIE forecast | **confidential**, ignored |
 | `data/processed/forecast_adjusted/<case>/` | Cross-check on the ENGIE forecast | **confidential**, ignored |
-| `data/processed/profitability/<case>_<duration>h/` | Average and marginal revenue, break-even, NPV | **confidential**, ignored |
+| `data/processed/profitability/<case>_<duration>h/` | Average and marginal revenue, maximum supportable cost, break-even, NPV | **confidential**, ignored |
+| `data/processed/forecast_lp/uncertainty/<variant>/`, `data/processed/uncertainty/` | Uncertainty grid and its summary (`summary.md`) | **confidential**, ignored |
 
 ## Structure
 
