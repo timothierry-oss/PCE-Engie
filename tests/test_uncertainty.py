@@ -105,3 +105,56 @@ def test_responsible_factor():
     assert responsible_factor(t) == "embedded_storage"
     t["holds"] = [True, True, True, False]
     assert responsible_factor(t).startswith("mainly")
+
+
+def claims_panel():
+    """2 h: R = 100 - 5 X, 4 h: R = 120 - 7 X (4 h better below 10 GW), minus 2 per year after 2027.
+    With B estimated (2 GW), the 1 GW fleet is already in the forecast (NaN)."""
+    rows = []
+    for v in variants(FACTORS):
+        for year in range(2027, 2034):
+            for gw in (1.0, 5.0, 10.0, 17.0):
+                r = (100 - 5 * gw) if v["duration_h"] == 2 else (120 - 7 * gw)
+                r -= 2 * (year - 2027)
+                est = v["embedded_storage"] == "estimated"
+                pt = (100 if v["duration_h"] == 2 else 120) - 2 * (year - 2027)
+                rows.append({**v, "year": year, "gw": gw, "embedded_gw": 2.0 if est else 0.0,
+                             "revenue_price_taker_keur_mw_year": pt - (10 if est and v["duration_h"] == 2
+                                                                       else 14 if est else 0),
+                             "revenue_equilibrium_keur_mw_year": np.nan if est and gw <= 2 else r})
+    return pd.DataFrame(rows)
+
+
+def test_claims_robust_or_depending_on_a_factor():
+    from pce68.uncertainty import evaluate_claims
+
+    claims = {"drop_pct": 50, "drop_from_gw": 1, "drop_to_gw": 17, "duration_small_gw": [1, 5],
+              "duration_large_gw": 17, "marginal_year": 2030, "install_years": [2027, 2030],
+              "install_span": 4, "install_gw": [5, 17]}
+    per, summary = evaluate_claims(claims_panel(), claims, (2027, 2030))
+    s = summary.set_index("claim")
+    # 1 GW is not computed with B estimated: not evaluable there, so it depends on that factor
+    assert s.loc["1", "true"] == 12 and s.loc["1", "evaluable"] == 12
+    assert s.loc["1", "status"] == "depends on embedded_storage"
+    assert s.loc["1b", "status"] == "robust" and s.loc["1b", "variants"] == 24
+    assert s.loc["2", "variants"] == 12 and s.loc["2", "status"] == "depends on embedded_storage"
+    assert s.loc["2", "value_min"] == pytest.approx(10.0) and s.loc["2", "value_max"] == pytest.approx(10.0)
+    # marginal revenue 94 - 5 (X1 + X2): crosses 0 between the 5-10 and 10-17 GW segments
+    assert s.loc["3", "status"] == "robust" and 7.5 < s.loc["3", "value_min"] < 12
+    assert s.loc["4 (5 GW)", "status"] == "robust" and s.loc["4 (5 GW)", "value_min"] == pytest.approx(24.0)
+    assert set(per.columns) >= {"claim", "variant", "evaluable", "holds", "value", "embedded_storage"}
+
+
+def test_claim_status_when_nothing_or_nothing_true_can_be_evaluated():
+    from pce68.uncertainty import claim_status, evaluate_claims
+
+    g = pd.DataFrame({"evaluable": [False, False], "holds": [False, False], "horizon": ["month", "day"]})
+    assert claim_status(g) == "not evaluable"
+    g["evaluable"] = [True, False]
+    assert claim_status(g) == "false in every evaluable variant (not evaluable in 1)"
+    # a missing year: the claim is listed as not evaluable instead of disappearing
+    claims = {"drop_pct": 50, "drop_from_gw": 1, "drop_to_gw": 17, "duration_small_gw": [1, 5],
+              "duration_large_gw": 17, "marginal_year": 2040, "install_years": [2027, 2030],
+              "install_span": 4, "install_gw": [5]}
+    _, summary = evaluate_claims(claims_panel(), claims, (2027, 2030))
+    assert summary.set_index("claim").loc["3", "status"] == "not evaluable"

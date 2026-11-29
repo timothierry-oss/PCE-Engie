@@ -74,6 +74,7 @@ reports/. Outputs (texts in English):
 from __future__ import annotations
 
 import argparse
+import os
 import time
 from pathlib import Path
 
@@ -248,7 +249,9 @@ def main() -> None:
         durations = sorted({*map(float, storage_cfg["durations_h"]), args.duration})
         path = ROOT / storage_cfg["output"]
         path.parent.mkdir(parents=True, exist_ok=True)
-        implied_storage(raw, durations, evening).to_csv(path, index=False, float_format="%.3f")
+        tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp")  # atomic: variants may run in parallel
+        implied_storage(raw, durations, evening).to_csv(tmp, index=False, float_format="%.3f")
+        os.replace(tmp, path)
         print(f"Implied storage per year written to {path.relative_to(ROOT)} ({IMPLIED_STORAGE_NOTE})")
     if args.years:
         raw = raw[raw["FechaLocal"].dt.year.isin(args.years)].reset_index(drop=True)

@@ -100,6 +100,8 @@ def load_runs(folder: Path) -> pd.DataFrame:
         raise FileNotFoundError(f"no finished variant in {folder}: run scripts/run_uncertainty.py first")
     df = pd.concat(parts, ignore_index=True)
     df["gw"] = df["fleet"].astype(float)
+    if "embedded_gw" not in df:  # runs made before phase 5.1
+        df["embedded_gw"], df["status"] = 0.0, "computed"
     df["damping"] = df["damping"].astype(float)
     df["duration_h"] = df["duration_h"].astype(float)
     return df
@@ -201,6 +203,8 @@ def responsible_factor(truth: pd.DataFrame, factors=FACTORS) -> str:
     variants: it is then returned alone. Otherwise the factor whose levels differ most in the share of
     variants where the claim holds, with "mainly".
     """
+    if truth["holds"].nunique() < 2:
+        return "no single factor"
     best, best_gap = None, -1.0
     for f in factors:
         if f not in truth or truth[f].nunique() < 2:
@@ -212,3 +216,164 @@ def responsible_factor(truth: pd.DataFrame, factors=FACTORS) -> str:
         if gap > best_gap:
             best, best_gap = f, gap
     return f"mainly {best}" if best else "no single factor"
+
+
+PAIR_FACTORS = ("embedded_storage", "damping", "horizon")   # a 2 h / 4 h pair shares these
+
+
+def _row(claim: str, name: str, factors: dict, value: float, holds: bool | None, detail: str = "") -> dict:
+    """One line of the per-variant table: holds is None when the claim cannot be evaluated there."""
+    return {"claim": claim, "variant": name, **factors, "evaluable": holds is not None,
+            "holds": bool(holds) if holds is not None else False, "value": value, "detail": detail}
+
+
+def _factors(g: pd.DataFrame, keys=FACTORS) -> dict:
+    return {f: g[f].iloc[0] for f in keys}
+
+
+def claim_drop(w: pd.DataFrame, from_gw: float, to_gw: float, pct: float, claim: str) -> list[dict]:
+    """Revenue per MW at `to_gw` at least `pct` % below `from_gw` (window means `w`); value = drop in %."""
+    rows = []
+    for name, g in w.groupby("name", sort=False):
+        r = g.set_index("gw")[REVENUE]
+        a, b = r.get(float(from_gw), np.nan), r.get(float(to_gw), np.nan)
+        ok = np.isfinite(a) and np.isfinite(b) and a > 0
+        drop = 100 * (1 - b / a) if ok else np.nan
+        detail = "" if ok else f"not computed at {from_gw:g} or {to_gw:g} GW in every year of the window"
+        rows.append(_row(claim, name, _factors(g), drop, drop >= pct if ok else None, detail))
+    return rows
+
+
+def claim_drop_smallest(w: pd.DataFrame, to_gw: float, pct: float, claim: str) -> list[dict]:
+    """Like `claim_drop`, from the smallest fleet computed in every year of the window (detail = that GW)."""
+    rows = []
+    for name, g in w.groupby("name", sort=False):
+        r = g.set_index("gw")[REVENUE].dropna().sort_index()
+        if r.empty or float(to_gw) not in r.index or r.index[0] >= float(to_gw) or r.iloc[0] <= 0:
+            rows.append(_row(claim, name, _factors(g), np.nan, None, "no smaller fleet computed"))
+            continue
+        drop = 100 * (1 - r[float(to_gw)] / r.iloc[0])
+        rows.append(_row(claim, name, _factors(g), drop, drop >= pct, f"from {r.index[0]:g} GW"))
+    return rows
+
+
+def claim_duration(w: pd.DataFrame, small_gw, large_gw: float, claim: str) -> list[dict]:
+    """4 h earns more per MW than 2 h at every `small_gw` and less at `large_gw`; value = crossover GW.
+
+    One row per pair of variants that differ only by the duration (named after the shared factors).
+    """
+    rows = []
+    for key, g in w.groupby(list(PAIR_FACTORS), sort=False):
+        r = g.pivot_table(index="gw", columns="duration_h", values=REVENUE, dropna=False)
+        name = f"b-{key[0]}_a{float(key[1]):g}_{key[2]}"
+        factors = dict(zip(PAIR_FACTORS, key, strict=True))
+        if not {2.0, 4.0} <= set(r.columns):
+            rows.append(_row(claim, name, factors, np.nan, None, "2 h or 4 h variant missing"))
+            continue
+        diff = (r[4.0] - r[2.0]).reindex(sorted(r.index))
+        needed = [float(x) for x in small_gw] + [float(large_gw)]
+        cross = crossover_gw(diff.index, diff.to_numpy())
+        if not all(x in diff.index and np.isfinite(diff[x]) for x in needed):
+            rows.append(_row(claim, name, factors, cross, None,
+                             "not computed at every GW needed (fleet already in the forecast)"))
+            continue
+        holds = all(diff[float(x)] > 0 for x in small_gw) and diff[float(large_gw)] < 0
+        rows.append(_row(claim, name, factors, cross, holds, "value = crossover GW (4 h - 2 h turns < 0)"))
+    return rows
+
+
+def claim_marginal(df: pd.DataFrame, year: int, claim: str) -> list[dict]:
+    """The fleet's marginal revenue turns negative within the grid in `year`; value = N GW (crossing).
+
+    With batteries already in the forecast, the marginal revenue starts at B(t) where a MW earns the
+    price-taker revenue (pce68.economics.marginal_revenue)."""
+    rows = []
+    for name, g in df[df["year"] == int(year)].groupby("name", sort=False):
+        base_gw = float(g["embedded_gw"].iloc[0]) if "embedded_gw" in g else 0.0
+        base_rev = float(g["revenue_price_taker_keur_mw_year"].iloc[0]) if base_gw > 0 else 0.0
+        ok = g[np.isfinite(g[REVENUE]) & (g["gw"] > base_gw + 1e-9)]
+        if len(ok) < 2:
+            rows.append(_row(claim, name, _factors(g), np.nan, None, "fewer than 2 fleets computed"))
+            continue
+        n = marginal_negative_gw(ok["gw"], ok[REVENUE], base_gw, base_rev)
+        rows.append(_row(claim, name, _factors(g), n, bool(np.isfinite(n)),
+                         "value = N GW" + (f", from B = {base_gw:.2f} GW" if base_gw > 0 else "")))
+    return rows
+
+
+def claim_install(df: pd.DataFrame, years, span: int, gw: float, claim: str) -> list[dict]:
+    """A MW installed in years[0] earns more over `span` years than one installed in years[1] (constant GW,
+    undiscounted sums); value = difference in k€/MW."""
+    first, second = int(years[0]), int(years[1])
+    rows = []
+    for name, g in df[df["gw"] == float(gw)].groupby("name", sort=False):
+        r = g.set_index("year")[REVENUE]
+        a = [r.get(y, np.nan) for y in range(first, first + span)]
+        b = [r.get(y, np.nan) for y in range(second, second + span)]
+        if not (np.isfinite(a).all() and np.isfinite(b).all()):
+            rows.append(_row(claim, name, _factors(g), np.nan, None, "a year is missing or not computed"))
+            continue
+        rows.append(_row(claim, name, _factors(g), float(sum(a) - sum(b)), sum(a) > sum(b)))
+    return rows
+
+
+def evaluate_claims(df: pd.DataFrame, claims: dict, window) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Every candidate conclusion (config uncertainty.claims) in every variant.
+
+    Returns (per variant: claim, variant, factors, evaluable, holds, value, detail;
+    summary per claim: text, variants, true, evaluable, value_min, value_max, status). Status "robust" only
+    if the claim holds in every variant; otherwise "depends on <factor>" (`responsible_factor`).
+    """
+    c, (w0, w1) = claims, window
+    w = window_mean(df, window)
+    texts = {}
+    rows = []
+    k = "1"
+    texts[k] = (f"Revenue per MW at {c['drop_to_gw']:g} GW is at least {c['drop_pct']:g}% below its value at "
+                f"{c['drop_from_gw']:g} GW (mean {w0}-{w1})")
+    rows += claim_drop(w, c["drop_from_gw"], c["drop_to_gw"], c["drop_pct"], k)
+    k = "1b"
+    texts[k] = (f"Revenue per MW at {c['drop_to_gw']:g} GW is at least {c['drop_pct']:g}% below its value at "
+                f"the smallest fleet computed in every year (mean {w0}-{w1})")
+    rows += claim_drop_smallest(w, c["drop_to_gw"], c["drop_pct"], k)
+    k = "2"
+    small = ", ".join(f"{x:g}" for x in c["duration_small_gw"])
+    texts[k] = (f"The 4 h battery earns more per MW than the 2 h at {small} GW and less at "
+                f"{c['duration_large_gw']:g} GW (mean {w0}-{w1}); value = crossover GW")
+    rows += claim_duration(w, c["duration_small_gw"], c["duration_large_gw"], k)
+    k = "3"
+    texts[k] = (f"The fleet's marginal revenue turns negative within the grid in {c['marginal_year']}; "
+                "value = GW beyond which it is negative")
+    rows += claim_marginal(df, c["marginal_year"], k)
+    y1, y2 = c["install_years"]
+    e1, e2 = y1 + c["install_span"] - 1, y2 + c["install_span"] - 1
+    for gw in c["install_gw"]:
+        k = f"4 ({gw:g} GW)"
+        texts[k] = (f"A MW installed in {y1} earns more over {y1}-{e1} than one installed in {y2} over "
+                    f"{y2}-{e2}, at a constant {gw:g} GW (undiscounted); value = difference in k€/MW")
+        rows += claim_install(df, c["install_years"], c["install_span"], gw, k)
+    per = pd.DataFrame(rows)
+    summary = []
+    for k in texts:
+        g = per[per["claim"] == k] if len(per) else per
+        vals = g.loc[g["evaluable"], "value"].dropna() if len(g) else pd.Series(dtype=float)
+        summary.append({"claim": k, "text": texts[k], "variants": len(g), "true": int(g["holds"].sum()),
+                        "evaluable": int(g["evaluable"].sum()) if len(g) else 0,
+                        "value_min": vals.min() if len(vals) else np.nan,
+                        "value_max": vals.max() if len(vals) else np.nan, "status": claim_status(g)})
+    return per, pd.DataFrame(summary)
+
+
+def claim_status(g: pd.DataFrame) -> str:
+    """robust (true and evaluable in every variant), not evaluable, false where evaluable, or depends on."""
+    n = len(g)
+    n_eval = int(g["evaluable"].sum()) if n else 0
+    n_true = int(g["holds"].sum()) if n else 0
+    if n_eval == 0:
+        return "not evaluable"
+    if n_true == n:
+        return "robust"
+    if n_true == 0:
+        missing = f" (not evaluable in {n - n_eval})" if n_eval < n else ""
+        return "false in every evaluable variant" + missing
+    return f"depends on {responsible_factor(g)}"

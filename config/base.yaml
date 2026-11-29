@@ -204,6 +204,10 @@ uncertainty:
   # all_in_range_excl_ccgt_pct) are shaded "extrapolation" on every figure. A choice of presentation.
   coverage_threshold_pct: 50
   model_check_gw: [5, 10, 17]        # route A (script 12, emulator) against route B (script 14), central case
+  # Precision check (phase 5.2): the central 2 h case rerun with LP tranches twice finer on two years only,
+  #   uv run python scripts/14_lp_forecast.py --years 2027 2030 --step-gw 0.125
+  # compared by script 16 with the grid run (forecast.step_gw) at these GW.
+  precision: {run: base_case_2h_grid_step0.125_y2027-2030, step_gw: 0.125, gw: [10, 17]}
   # Candidate conclusions checked in every variant. The thresholds are CHOICES OF WORDING, not results.
   claims:
     drop_pct: 50                     # 1. revenue per MW at drop_to_gw at least drop_pct % below drop_from_gw

@@ -3,9 +3,10 @@
 # Durations measured on a MacBook M1 (8 GB) on 26/11/2026.
 RUN = uv run python
 
-.PHONY: all data validation simulation models forecast sensitivity profitability exploratory test lint
+.PHONY: all data validation simulation models forecast sensitivity profitability uncertainty precision \
+	exploratory test lint
 
-all: data validation simulation models forecast sensitivity profitability
+all: data validation simulation models forecast sensitivity profitability uncertainty
 
 # public data: OMIE prices (~11 min the first time), curves (~18 min, 8 GB downloaded), ESIOS (~10 min), gas/CO2
 data:
@@ -51,6 +52,19 @@ sensitivity:
 profitability:
 	$(RUN) scripts/15_profitability.py
 	$(RUN) scripts/15_profitability.py --duration 4
+
+# phase 5 on the CONFIDENTIAL forecast: 24 variants of script 14 (storage already in the forecast x damping x
+# duration x horizon; ~3.5 h, resumable: finished variants are skipped), then the maximum supportable cost and
+# the summary (fiches/16_uncertainty.md). Night run, Mac plugged in, lid open: caffeinate -is make uncertainty
+uncertainty:
+	$(RUN) scripts/run_uncertainty.py
+	$(RUN) scripts/15_profitability.py --uncertainty
+	$(RUN) scripts/16_uncertainty.py
+
+# precision of the equilibrium: the central 2 h case with LP tranches twice finer, 2027 and 2030 (~5 min);
+# script 16 compares it with the grid (config uncertainty.precision)
+precision:
+	$(RUN) scripts/14_lp_forecast.py --years 2027 2030 --step-gw 0.125
 
 # exploratory outputs (independent of the rest)
 exploratory:
