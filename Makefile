@@ -2,6 +2,7 @@
 # Needs: uv, and `export UV_PROJECT_ENVIRONMENT="$$HOME/.venvs/pce68"` in the shell profile.
 # Durations measured on a MacBook M1 (8 GB) on 26/11/2026.
 RUN = uv run python
+JOBS ?= 1    # variants of the uncertainty grid run at the same time: make uncertainty JOBS=2
 
 .PHONY: all data validation simulation models forecast sensitivity profitability uncertainty precision \
 	exploratory test lint
@@ -55,9 +56,10 @@ profitability:
 
 # phase 5 on the CONFIDENTIAL forecast: 24 variants of script 14 (storage already in the forecast x damping x
 # duration x horizon; ~3.5 h, resumable: finished variants are skipped), then the maximum supportable cost and
-# the summary (fiches/16_uncertainty.md). Night run, Mac plugged in, lid open: caffeinate -is make uncertainty
+# the summary (fiches/16_uncertainty.md). Night run, Mac plugged in, lid open:
+#   caffeinate -is make uncertainty JOBS=2      (~2.5 h; ~3.5-4 h with JOBS=1)
 uncertainty:
-	$(RUN) scripts/run_uncertainty.py
+	$(RUN) scripts/run_uncertainty.py --jobs $(JOBS)
 	$(RUN) scripts/15_profitability.py --uncertainty
 	$(RUN) scripts/16_uncertainty.py
 

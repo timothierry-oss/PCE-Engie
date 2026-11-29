@@ -47,7 +47,7 @@ C'est une **borne haute supposée** : le déficit peut aussi venir d'une product
 **Commandes.**
 ```
 uv run python scripts/run_uncertainty.py --years 2027 --jobs 2         # test
-caffeinate -is make uncertainty                                        # grille complète, une nuit
+caffeinate -is make uncertainty JOBS=2                                 # grille complète, une nuit
 uv run python scripts/16_uncertainty.py --runs data/processed/forecast_lp/uncertainty_y2027 --window 2027 2027
 ```
 Pour une nuit : Mac branché, capot ouvert (fermer le capot met le Mac en veille, même avec `caffeinate`).

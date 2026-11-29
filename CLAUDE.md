@@ -109,7 +109,7 @@ uv run python scripts/15_profitability.py [--duration 4] [--uncertainty]        
 uv run python scripts/14_lp_forecast.py --embedded-storage estimated                  # B(t) déjà dans la prévision
 uv run python scripts/run_uncertainty.py [--years 2027] [--jobs 2]                    # grille d'incertitudes
 uv run python scripts/16_uncertainty.py [--runs … --window 2027 2027]                 # synthèse
-caffeinate -is make uncertainty                                                       # grille complète (une nuit)
+caffeinate -is make uncertainty JOBS=2                                                # grille complète (une nuit)
 make precision                                                                        # tranches 2 fois plus fines
 make all | make data | make simulation | make models | make forecast | make test      # raccourcis
 ```
@@ -164,7 +164,7 @@ Fait le 29/11/2026 (**phase 5 : encadrer les incertitudes** sans attendre ENGIE)
 - **5.5** fiche 16, fiches 14 et 15, README français et anglais (section « Incertitudes »).
 
 Il reste :
-- **lancer la grille complète** (environ 2,5 h avec `--jobs 2`, accord de Paul nécessaire : plus de 30 min) : `caffeinate -is make uncertainty`, Mac branché, capot ouvert ;
+- **lancer la grille complète** (environ 2,5 h avec `--jobs 2`, accord de Paul nécessaire : plus de 30 min) : `caffeinate -is make uncertainty JOBS=2`, Mac branché, capot ouvert ;
 - les réponses d'ENGIE (ci-dessous), puis le rapport et la soutenance. Ne rien pousser sans l'accord de Paul.
 
 Questions ouvertes pour ENGIE :
