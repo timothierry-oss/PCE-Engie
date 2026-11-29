@@ -36,6 +36,19 @@ forecast.cases, `select_case`). No mix scenario is invented here.
 
 Baseline (ASSUMPTION, open question to ENGIE): the forecast is assumed to contain no batteries, so it is the
 0 GW world and X GW of a scenario means X GW installed in total (config forecast.baseline_assumption).
+
+Storage implied by the forecast, B(t) (`implied_storage`, config forecast.embedded_storage). The hourly
+balance of the file does not close: supply (every generation column, pumped-storage turbining P_BOMBEO_ES and
+imports) minus demand and exports is sometimes negative, mostly in the evening, as if batteries were
+discharging. Imports are counted as supply: otherwise imported energy would be read as a deficit. The deficit
+(negative balance) is summed per day in GWh and averaged per year; divided by a battery duration it gives the
+GW of batteries cycling once a day that would produce it. It is an UPPER BOUND (ASSUMPTION): the deficit may
+also come from generation missing from the file, not only from storage. With B(t) > 0, a scenario of X GW
+installed in total adds only X - B(t) GW (pce68.scenarios.added_by_month).
+
+LIMIT of that mode: the price response g was learned on OMIE's curves of Oct 2025-Nov 2026, a market almost
+without batteries. Applied to a forecast that already holds storage, it probably overstates the effect on the
+price of each GW added (the curves it would act on are already flattened by B).
 """
 
 from __future__ import annotations
@@ -176,3 +189,68 @@ def select_case(forecast_cfg: dict, name: str | None = None) -> dict:
         if c["name"] == name:
             return c
     raise ValueError(f"unknown forecast case {name!r}; known: {[c['name'] for c in cases]}")
+
+
+# Columns counted as supply in the hourly balance (generation, pumped-storage turbining and imports).
+# DEMANDA_ES and EXPORT_ES are negative in the file: balance = sum(SUPPLY_COLUMNS) + DEMANDA_ES + EXPORT_ES.
+SUPPLY_COLUMNS = ["NUCLEAR_ES", "CCGT_ES", "EOLICA_ES", "SOLAR_PV_ES", "SOLAR_TERM_ES", "HIDRO_ES", "FLUY_ES",
+                  "COGEN_ES", "OTROS_ES", "P_BOMBEO_ES", "IMPORT_ES"]
+EMBEDDED_MODES = ("none", "estimated", "manual")
+IMPLIED_STORAGE_NOTE = ("UPPER BOUND (assumption): the deficit may also come from generation missing from "
+                        "the forecast file, not only from batteries discharging.")
+
+
+def hourly_balance(df: pd.DataFrame) -> pd.Series:
+    """Supply - (demand + exports) of each hour of the forecast file, MW (see SUPPLY_COLUMNS)."""
+    return df[SUPPLY_COLUMNS].sum(axis=1) + df["DEMANDA_ES"] + df["EXPORT_ES"]
+
+
+def implied_storage(df: pd.DataFrame, durations_h=(2, 4), evening_hours=(18, 23)) -> pd.DataFrame:
+    """Storage implied by the hours where the forecast's balance is negative, per year (see the header).
+
+    `df`: forecast as returned by `read_forecast` (one row per local hour). Returns one row per year:
+    deficit_gwh_day (mean over the days of the year of the daily sum of the deficit), evening_share_pct (share
+    of the yearly deficit in the local hours `evening_hours`, both included; NaN without deficit),
+    implied_gw_<d>h = deficit_gwh_day / d for each duration d (one cycle a day), and a note: it is an upper
+    bound.
+    """
+    deficit_gwh = (-hourly_balance(df)).clip(lower=0) / 1000  # hourly rows: mean MW of the hour = MWh
+    local = df["FechaLocal"]
+    daily = deficit_gwh.groupby(local.dt.normalize()).sum()
+    table = daily.groupby(daily.index.year).mean().rename("deficit_gwh_day").rename_axis("year").to_frame()
+    year, hour = local.dt.year, local.dt.hour
+    lo, hi = evening_hours
+    evening = (hour >= lo) & (hour <= hi)
+    total = deficit_gwh.groupby(year).sum()
+    in_evening = deficit_gwh[evening].groupby(year[evening]).sum().reindex(total.index, fill_value=0.0)
+    table["evening_share_pct"] = (100 * in_evening / total.where(total > 0)).to_numpy()
+    for d in durations_h:
+        table[f"implied_gw_{float(d):g}h"] = table["deficit_gwh_day"] / float(d)
+    table["note"] = IMPLIED_STORAGE_NOTE
+    return table.reset_index()
+
+
+def embedded_storage_gw(mode: str, df: pd.DataFrame, duration_h: float, manual: dict | None = None,
+                        evening_hours=(18, 23)) -> pd.Series:
+    """GW of batteries assumed to be already in the forecast, per year of `df` (config embedded_storage).
+
+    "none" -> 0; "estimated" -> `implied_storage` for `duration_h`; "manual" -> the values given per year
+    (a year left at null stops with a message: the value is to be provided).
+    """
+    years = sorted(int(y) for y in df["FechaLocal"].dt.year.unique())
+    if mode == "none":
+        return pd.Series(0.0, index=years, name="embedded_gw")
+    if mode == "estimated":
+        t = implied_storage(df, (duration_h,), evening_hours).set_index("year")
+        return t[f"implied_gw_{float(duration_h):g}h"].reindex(years).rename("embedded_gw")
+    if mode == "manual":
+        values = {int(y): v for y, v in (manual or {}).items()}
+        missing = [y for y in years if values.get(y) is None]
+        if missing:
+            raise ValueError(f"forecast.embedded_storage.manual has no value for {missing} "
+                             "(A FOURNIR (ENGIE))")
+        out = pd.Series([float(values[y]) for y in years], index=years, name="embedded_gw")
+        if (out < 0).any():
+            raise ValueError("embedded storage cannot be negative")
+        return out
+    raise ValueError(f"unknown embedded storage mode {mode!r}: expected one of {EMBEDDED_MODES}")

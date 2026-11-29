@@ -8,6 +8,8 @@
     uv run python scripts/14_lp_forecast.py --gw 5 10 17 \
         --response 20251001_20261112_train20251001_20260430                # response learned on a sub-period
     uv run python scripts/14_lp_forecast.py --horizon day                 # one LP per day (day-ahead view)
+    uv run python scripts/14_lp_forecast.py --embedded-storage estimated  # B(t) GW already in the forecast
+    uv run python scripts/14_lp_forecast.py --years 2027 2030 --step-gw 0.125   # precision check (phase 5.2)
 
 Combines the two pieces of scripts/13_price_response.py: the LP (energy, power and cycles respected by
 construction) decides the fleet's schedule and the price response, learned from OMIE's curves, says how much
@@ -34,15 +36,31 @@ Foresight horizon (--horizon, phase 3.4): "month" (default) = one LP per month, 
 with perfect foresight of the month; "day" = one LP per day, starting and ending at the boundary charge, as a
 day-ahead bidder who only knows tomorrow's prices. Adds _daily to the variant name.
 
+Batteries already in the forecast (--embedded-storage, phase 5.1, config forecast.embedded_storage): "none"
+(default) = 0 GW; "estimated" = B(t) implied by the forecast's own balance
+(pce68.model.forecast.implied_storage, an UPPER BOUND, written to
+data/processed/controles/implied_storage.csv); "manual" = values given by ENGIE. A fleet of X GW is then X GW
+installed IN TOTAL: only X - B(t) GW are added to the forecast, and the years where X <= B(t) are marked
+already_in_forecast and not computed (revenue, price and spread left empty). Revenue per MW = revenue of the
+ADDED fleet per added MW. Adds _b-<mode> to the variant name. LIMIT: the price response was learned on a
+market almost without batteries; on a forecast that already holds storage it probably overstates the effect of
+each GW added.
+
+Other options: --years (a subset of the years, adds _y<years> to the variant name so that a quick test never
+overwrites a full run), --step-gw (width of the LP power tranches instead of config forecast.step_gw, adds
+_step<width>; used for the precision check of phase 5.2) and --out (output folder, used by
+scripts/run_uncertainty.py; the variant name is then the folder name).
+
 CONFIDENTIAL ENGIE DATA: everything goes to
 data/processed/forecast_lp/<case>_<duration>h_<scenario>[_a<alpha>][_gw<list>][_train<period>][_daily]/
 (ignored by git), never to
 reports/. Outputs (texts in English):
 
     forecast_lp.parquet      per hour: p_engie and, per fleet, price with batteries, net power, installed MW
-    annual_summary.csv       per year and fleet: installed GW, price, spread, price-taker and equilibrium
-                             revenue (€/MW/day and k€/MW/year), cycles, equilibrium gap; previous emulator
-                             (gbm_delta, script 12) when available
+    annual_summary.csv       per year and fleet: GW installed in total, already in the forecast and added,
+                             status, price, spread, price-taker and equilibrium revenue (€/MW/day and
+                             k€/MW/year), cycles, equilibrium gap; previous emulator (gbm_delta, script 12)
+                             when available
     monthly_diagnostics.csv  installed MW, revenue and equilibrium gap (% and €/MW/day) of each monthly LP
     monthly_summary.csv      per month and fleet: prices, spreads, revenue per MW vs price taker
     seasonal_summary.csv     the same per year and meteorological season (DJF = Jan, Feb, Dec of the year)
@@ -75,10 +93,14 @@ from pce68.excel import F_NOTE, F_TITLE
 from pce68.excel import table as excel_table
 from pce68.features.metrics import daily_spread, fleet_metrics_by, season
 from pce68.model.forecast import (
+    EMBEDDED_MODES,
+    IMPLIED_STORAGE_NOTE,
     REAL_VARIABLES,
     TZ,
     coverage,
+    embedded_storage_gw,
     fixed_assumptions,
+    implied_storage,
     read_forecast,
     select_case,
     to_hourly,
@@ -88,7 +110,7 @@ from pce68.model.forecast import (
 )
 from pce68.model.impact import variables
 from pce68.model.response import damped
-from pce68.scenarios import constant_by_month, trajectory_by_month
+from pce68.scenarios import added_by_month, constant_by_month, trajectory_by_month, yearly_by_month
 from pce68.units import eur_mw_day_to_keur_mw_year, gw_label
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,6 +122,7 @@ ORANGE = "#eb6834"
 PROFILE_YEARS = (2028, 2035)
 PROGRESS_EVERY_MONTHS = 12
 GRID = "grid"
+COMPUTED, ALREADY, PARTLY = "computed", "already_in_forecast", "partly_in_forecast"
 
 
 def style(ax) -> None:
@@ -163,11 +186,18 @@ def main() -> None:
                                        "--train; default: config forecast.response_model)")
     ap.add_argument("--horizon", choices=HORIZONS, default="month",
                     help="LP horizon: 'month' (default, perfect foresight of the month) or 'day'")
+    storage_cfg = fc["embedded_storage"]
+    ap.add_argument("--embedded-storage", choices=EMBEDDED_MODES, default=storage_cfg["mode"],
+                    help="GW of batteries already in the forecast, B(t) (config forecast.embedded_storage)")
+    ap.add_argument("--step-gw", type=float, help="width of the LP power tranches (default: config "
+                                                  "forecast.step_gw)")
+    ap.add_argument("--out", help="output folder (default: <lp_output>/<variant name>)")
     args = ap.parse_args()
     case = select_case(fc, args.case)
     bat = Battery(**{**cfg["battery"], "duration_hours": args.duration})
     proc = ROOT / cfg["data"]["processed_dir"]
-    step_mw = float(fc["step_gw"]) * 1000
+    step_gw = float(args.step_gw if args.step_gw is not None else fc["step_gw"])
+    step_mw = step_gw * 1000
 
     other_response = args.response is not None and args.response != fc["response_model"]
     package = joblib.load(proc / f"price_response_{args.response or fc['response_model']}.joblib")
@@ -192,13 +222,34 @@ def main() -> None:
         variant += f"_train{start:%Y%m%d}_{end:%Y%m%d}"
     if args.horizon == "day":
         variant += "_daily"
+    if args.embedded_storage != "none":
+        variant += f"_b-{args.embedded_storage}"
+    if step_gw != float(fc["step_gw"]):
+        variant += f"_step{step_gw:g}"
+    if args.years:
+        variant += "_y" + "-".join(str(y) for y in sorted(args.years))
     out = ROOT / fc["lp_output"] / variant
+    if args.out:
+        out = Path(args.out) if Path(args.out).is_absolute() else ROOT / args.out
+        variant = out.name
     print(f"Variant {variant}. Fixed assumptions: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
           f"pumping consumption {pumping:.0f} MW")
 
     raw, warnings = read_forecast(ROOT / case["file"])
     for w in warnings:
         print("  repaired value:", w)
+    evening = tuple(storage_cfg["evening_hours"])
+    try:  # on the whole forecast: one value per year, a subset of years does not change it
+        embedded = embedded_storage_gw(args.embedded_storage, raw, args.duration, storage_cfg.get("manual"),
+                                       evening)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
+    if args.embedded_storage == "estimated":
+        durations = sorted({*map(float, storage_cfg["durations_h"]), args.duration})
+        path = ROOT / storage_cfg["output"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        implied_storage(raw, durations, evening).to_csv(path, index=False, float_format="%.3f")
+        print(f"Implied storage per year written to {path.relative_to(ROOT)} ({IMPLIED_STORAGE_NOTE})")
     if args.years:
         raw = raw[raw["FechaLocal"].dt.year.isin(args.years)].reset_index(drop=True)
     z = variables(to_hourly(raw, gas, co2, pumping).rename(columns={"p_engie": "p0"}), fundamentals)
@@ -208,12 +259,24 @@ def main() -> None:
     local = z["timestamp_utc"].dt.tz_convert(TZ)
     month, day = local.dt.strftime("%Y-%m").to_numpy(), local.dt.date.to_numpy()
     months = list(pd.unique(month))
-    fleets, illustrative = fleets_for(args.scenario, fc, months, max_gw, args.gw)
+    totals, illustrative = fleets_for(args.scenario, fc, months, max_gw, args.gw)
+    embedded_mw = yearly_by_month(embedded, months) * 1000
+    fleets, already = {}, {}  # MW ADDED to the forecast per month, and the months already in the forecast
+    for name, total_mw in totals.items():
+        added_gw, already[name] = added_by_month(total_mw / 1000, embedded_mw / 1000)
+        fleets[name] = added_gw * 1000
     out.mkdir(parents=True, exist_ok=True)  # only once the scenario is valid
     if illustrative:
         print("WARNING: ILLUSTRATIVE scenario, made-up values to test the code. Never quote its results.")
     print(f"Forecast: {len(z):,} hours, {len(months)} months, fleets {list(fleets)}, "
           f"tranches of {step_mw:.0f} MW", flush=True)
+    if args.embedded_storage != "none":
+        print(f"Batteries already in the forecast ({args.embedded_storage}), GW per year: "
+              + ", ".join(f"{y}: {v:.2f}" for y, v in embedded.items() if y in set(local.dt.year)))
+        for name, a in already.items():
+            if a.any():
+                print(f"  fleet {name}: {int(a.sum())} of {len(a)} months already in the forecast "
+                      "(not computed)")
 
     t0 = time.perf_counter()
 
@@ -232,8 +295,11 @@ def main() -> None:
     for name, (d, price) in results.items():
         hourly[price_column(name, args.scenario)] = price
         hourly[f"net_charge_mw_{name}"] = d
-        hourly[f"installed_mw_{name}"] = fleets[name][month_index]
+        hourly[f"installed_mw_{name}"] = fleets[name][month_index]  # MW added to the forecast
+        if args.embedded_storage != "none":
+            hourly[f"installed_total_mw_{name}"] = totals[name][month_index]
     hourly.to_parquet(out / "forecast_lp.parquet", index=False)
+    diag = with_totals(diag, months, totals, embedded_mw, already)
     diag.to_csv(out / "monthly_diagnostics.csv", index=False, float_format="%.3f")
 
     # previous emulator (script 12, same case), for the constant powers it has
@@ -258,6 +324,8 @@ def main() -> None:
     note = notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw, learned,
                  other_response)
     title = f"ENGIE forecast ({case['name']}) with BESS in price equilibrium, {args.duration:g} h"
+    if args.embedded_storage != "none":
+        title += f", B(t) {args.embedded_storage} already in the forecast"
     if illustrative:
         title = "ILLUSTRATIVE, NOT A SCENARIO. " + title
     if args.damping != 1:
@@ -288,16 +356,42 @@ def main() -> None:
                                                  gap_eur_mw_day=("gap_eur_mw_day", "mean"))
     print(gaps.round(2).to_string())
     last = list(fleets)[-1]
-    cols = ["year", "installed_gw_mean", "price_E", "spread_E", "spread_lp", "revenue_price_taker_eur_mw_day",
-            "revenue_equilibrium_eur_mw_day", "revenue_equilibrium_keur_mw_year", "cycles_per_day",
-            "equilibrium_gap_eur_mw_day", "all_in_range_excl_ccgt_pct"]
+    cols = ["year", "installed_gw_total", "added_gw", "status", "price_E", "spread_E", "spread_lp",
+            "revenue_price_taker_eur_mw_day", "revenue_equilibrium_eur_mw_day",
+            "revenue_equilibrium_keur_mw_year", "cycles_per_day", "equilibrium_gap_eur_mw_day",
+            "all_in_range_excl_ccgt_pct"]
     print(f"\n{last}:")
     print(res[res["fleet"] == last][cols].round(1).to_string(index=False))
-    print(f"\nSaved to {out.relative_to(ROOT)}/ (ignored by git)")
+    shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
+    print(f"\nSaved to {shown}/ (ignored by git)")
+
+
+def with_totals(diag: pd.DataFrame, months: list[str], totals: dict, embedded_mw: np.ndarray,
+                already: dict) -> pd.DataFrame:
+    """Adds to the monthly diagnostics the MW installed in total and already in the forecast, and the status.
+
+    `installed_mw` stays the MW ADDED to the forecast (the fleet the LP plans). Months already in the forecast
+    (total <= embedded) are not computed: their gap is left empty.
+    """
+    k = pd.Series(range(len(months)), index=months)[diag["month"]].to_numpy()
+    fleet = diag["fleet"].to_numpy()
+    total = np.array([totals[f][i] for f, i in zip(fleet, k, strict=True)])
+    done = np.array([already[f][i] for f, i in zip(fleet, k, strict=True)], bool)
+    out = diag.copy()
+    out.insert(out.columns.get_loc("installed_mw") + 1, "total_mw", total)
+    out.insert(out.columns.get_loc("total_mw") + 1, "embedded_mw", embedded_mw[k])
+    out.insert(out.columns.get_loc("embedded_mw") + 1, "status", np.where(done, ALREADY, COMPUTED))
+    out.loc[done, ["gap_pct", "gap_eur_mw_day"]] = np.nan
+    return out
 
 
 def annual_summary(results, fleets, diag, hourly, pt, p0, local, day, comp, bat) -> pd.DataFrame:
-    """One row per (fleet, year). Revenues per installed MW: fleet revenue / sum of installed MW x days."""
+    """One row per (fleet, year). Revenues per MW ADDED: fleet revenue / sum of added MW x days.
+
+    installed_gw_total = GW installed in total (the scenario), embedded_gw = already in the forecast,
+    added_gw = simulated; status: computed, already_in_forecast (nothing simulated: price, spread and revenue
+    left empty) or partly_in_forecast (some months only).
+    """
     year = local.dt.year.to_numpy()
     month = local.dt.strftime("%Y-%m").to_numpy()
     sp0 = yearly_spread(hourly["timestamp_utc"], p0, bat.duration_hours)
@@ -317,15 +411,20 @@ def annual_summary(results, fleets, diag, hourly, pt, p0, local, day, comp, bat)
             mw_days = float((g["installed_mw"] * g["days"]).sum())
             ok = mw_days > 0
             revenue = float(-(d[m] * price[m]).sum())
-            gap = float((g["gap_eur_mw_day"] * g["installed_mw"] * g["days"]).sum())
+            gap = float((g["gap_eur_mw_day"].fillna(0) * g["installed_mw"] * g["days"]).sum())
             discharged = float(np.clip(-d[m], 0, None).sum())
-            row = {"year": a, "fleet": name, "installed_gw_mean": mw_days / ndays / 1000,
-                   "price_E": p0[m].mean(), "price_lp": price[m].mean(),
-                   "spread_E": sp0[a], "spread_lp": sp[a],
+            n_already = int((g["status"] == ALREADY).sum())
+            status = ALREADY if n_already == len(g) else PARTLY if n_already else COMPUTED
+            row = {"year": a, "fleet": name,
+                   "installed_gw_total": float((g["total_mw"] * g["days"]).sum()) / ndays / 1000,
+                   "embedded_gw": float((g["embedded_mw"] * g["days"]).sum()) / ndays / 1000,
+                   "added_gw": mw_days / ndays / 1000, "status": status,
+                   "price_E": p0[m].mean(), "price_lp": price[m].mean() if ok else np.nan,
+                   "spread_E": sp0[a], "spread_lp": sp[a] if ok else np.nan,
                    "revenue_price_taker_eur_mw_day": float(-(pt[m] * p0[m]).sum()) / ndays,
                    "revenue_equilibrium_eur_mw_day": revenue / mw_days if ok else np.nan,
                    "cycles_per_day": discharged / (mw_days * bat.duration_hours) if ok else np.nan,
-                   "equilibrium_gap_pct_max": float(g["gap_pct"].max()),
+                   "equilibrium_gap_pct_max": float(g["gap_pct"].max()) if ok else np.nan,
                    "equilibrium_gap_eur_mw_day": gap / mw_days if ok else np.nan}
             if sp_prev is not None:
                 row["price_gbm_delta"] = comp.loc[m, col_prev].mean()
@@ -390,8 +489,16 @@ def seasons_figure(seasonal: pd.DataFrame, fleets: list[str], scenario: str, tit
 def notes(fc, case, args, bat, validated_h, illustrative, gas, co2, pumping, step_mw, learned: str,
           other_response: bool) -> list[str]:
     """Lines written at the top of every sheet: what the numbers assume."""
+    baseline = fc["baseline_assumption"] if args.embedded_storage == "none" else (
+        f"Batteries already in the forecast B(t): mode '{args.embedded_storage}'"
+        + (" (implied by the forecast's own hourly balance, deficit / battery duration). "
+           + IMPLIED_STORAGE_NOTE if args.embedded_storage == "estimated" else " (values given in config). ")
+        + " A fleet of X GW = X GW installed in total; only X - B(t) is added, years with X <= B(t) are "
+          "already_in_forecast and not computed. Revenue per MW = revenue per MW added. LIMIT: the price "
+          "response was learned on a market almost without batteries and probably overstates the effect of "
+          "each GW added to a forecast that already holds storage.")
     note = ["Derived from the confidential ENGIE forecast: internal use only.",
-            f"Forecast case: {case['name']} ({case['file']}). {fc['baseline_assumption']}",
+            f"Forecast case: {case['name']} ({case['file']}). {baseline}",
             f"Fixed inputs not in the forecast: gas {gas:.1f} €/MWh, CO2 {co2:.1f} €/t, "
             f"pumping {pumping:.0f} MW. Changing gas here would not change the forecast price, which carries "
             "ENGIE's own gas assumption.",

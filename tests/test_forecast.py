@@ -91,3 +91,57 @@ def test_select_case_defaults_to_the_first_and_refuses_unknown_names():
         select_case(cfg, "other")
     with pytest.raises(ValueError, match="empty"):
         select_case({"cases": []})
+
+
+def balanced_forecast(days=("2027-06-01", "2027-06-02", "2028-06-01", "2028-06-02")) -> pd.DataFrame:
+    """Forecast table (as read_forecast returns it) whose hourly balance closes exactly."""
+    hours = pd.DatetimeIndex([h for d in days for h in pd.date_range(d, periods=24, freq="h")])
+    df = pd.DataFrame({c: np.zeros(len(hours)) for c in FILE_COLUMNS[1:]})
+    df.insert(0, "FechaLocal", hours)
+    df["NUCLEAR_ES"], df["DEMANDA_ES"] = 10000.0, -10000.0
+    return df
+
+
+def test_implied_storage_is_zero_when_the_balance_closes():
+    from pce68.model.forecast import hourly_balance, implied_storage
+
+    df = balanced_forecast()
+    assert (hourly_balance(df) == 0).all()
+    t = implied_storage(df, durations_h=(2, 4)).set_index("year")
+    assert list(t.index) == [2027, 2028]
+    assert (t["deficit_gwh_day"] == 0).all() and (t["implied_gw_2h"] == 0).all()
+    assert t["evening_share_pct"].isna().all()           # no deficit: no share
+    assert t["note"].str.contains("UPPER BOUND").all()
+
+
+def test_implied_storage_from_a_known_deficit():
+    from pce68.model.forecast import embedded_storage_gw, implied_storage
+
+    df = balanced_forecast()
+    h, y = df["FechaLocal"].dt.hour, df["FechaLocal"].dt.year
+    in_2028 = y == 2028
+    df.loc[in_2028 & h.isin([19, 20]), "DEMANDA_ES"] = -11000.0   # 2 x 1 GWh in the evening
+    df.loc[in_2028 & (h == 3), "DEMANDA_ES"] = -12000.0           # 2 GWh at night
+    df.loc[in_2028 & (h == 13), "NUCLEAR_ES"] = 30000.0           # a surplus does not count
+    df.loc[in_2028 & (h == 23), ["DEMANDA_ES", "IMPORT_ES"]] = [-11000.0, 1000.0]  # imports are supply
+    t = implied_storage(df, durations_h=(2, 4), evening_hours=(18, 23)).set_index("year")
+    assert t.loc[2028, "deficit_gwh_day"] == 4.0                   # 4 GWh each day, mean over 2 days
+    assert t.loc[2028, "implied_gw_2h"] == 2.0 and t.loc[2028, "implied_gw_4h"] == 1.0
+    assert t.loc[2028, "evening_share_pct"] == 50.0
+    assert t.loc[2027, "implied_gw_2h"] == 0.0
+    b = embedded_storage_gw("estimated", df, 4.0)
+    assert b.to_dict() == {2027: 0.0, 2028: 1.0}
+    assert embedded_storage_gw("none", df, 2.0).to_dict() == {2027: 0.0, 2028: 0.0}
+
+
+def test_embedded_storage_manual_needs_every_year():
+    import pytest
+
+    from pce68.model.forecast import embedded_storage_gw
+
+    df = balanced_forecast()
+    assert embedded_storage_gw("manual", df, 2.0, {2027: 1.5, 2028: 3}).to_dict() == {2027: 1.5, 2028: 3.0}
+    with pytest.raises(ValueError, match="A FOURNIR"):
+        embedded_storage_gw("manual", df, 2.0, {2027: 1.5, 2028: None})
+    with pytest.raises(ValueError, match="unknown embedded storage mode"):
+        embedded_storage_gw("other", df, 2.0)

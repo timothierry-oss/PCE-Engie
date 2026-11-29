@@ -13,6 +13,9 @@ Conventions (open to review):
 * The price response was learned for a net fleet power within [-17, +17] GW (config response.levels_gw):
   a scenario above the largest level is refused, because the response would be extrapolated flat and the
   effect of the extra GW silently ignored.
+* Batteries already in the forecast, B(t) (config forecast.embedded_storage, one value per year): a scenario
+  gives the GW installed IN TOTAL; only X - B(t) is added to the forecast (`added_by_month`). When X <= B(t)
+  the scenario is already in the forecast: nothing is added and the month is not computed.
 """
 
 from __future__ import annotations
@@ -66,3 +69,29 @@ def check_max(gw: np.ndarray, max_gw: float | None) -> None:
     if max_gw is not None and np.max(gw, initial=0.0) > max_gw + 1e-9:
         raise ValueError(f"{np.max(gw):g} GW exceeds the largest power the price response was learned for "
                          f"({max_gw:g} GW): extend response.levels_gw and rerun scripts/13 first")
+
+
+def yearly_by_month(values, months) -> np.ndarray:
+    """One value per year ({year: value} or a Series indexed by year) -> the value of each month 'YYYY-MM'."""
+    v = {int(y): float(x) for y, x in dict(values).items()}
+    years = [int(m[:4]) for m in months]
+    missing = sorted(set(years) - set(v))
+    if missing:
+        raise ValueError(f"no value for the years {missing}")
+    return np.array([v[y] for y in years], float)
+
+
+def added_by_month(total_gw, embedded_gw) -> tuple[np.ndarray, np.ndarray]:
+    """GW to add to the forecast for a scenario of `total_gw` installed in total; months already in it.
+
+    `total_gw`, `embedded_gw`: per month (B(t), batteries assumed to be already in the forecast). Returns
+    (added GW = total - embedded, or 0 where the scenario is already in the forecast; boolean array, True
+    where total <= embedded: those months are marked already_in_forecast and not computed).
+    """
+    total, embedded = np.asarray(total_gw, float), np.asarray(embedded_gw, float)
+    if total.shape != embedded.shape:
+        raise ValueError("total and embedded GW must have one value per month each")
+    if (embedded < 0).any() or not np.isfinite(embedded).all():
+        raise ValueError("embedded storage must be finite and non negative")
+    already = total <= embedded + 1e-9
+    return np.where(already, 0.0, total - embedded), already

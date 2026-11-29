@@ -96,6 +96,24 @@ forecast:
   baseline_assumption: >-
     The ENGIE forecast is assumed to contain no batteries: it is the 0 GW world and X GW means X GW installed
     in total in Spain (assumption, open question to ENGIE).
+  # Batteries ALREADY in the forecast, B(t) (phase 5.1, open question to ENGIE). A scenario of X GW installed in
+  # total then adds only X - B(t) GW to the forecast; if X <= B(t), the year is marked already_in_forecast and
+  # not computed (scripts/14_lp_forecast.py --embedded-storage, pce68.scenarios.added_by_month).
+  #   none      = 0 GW in the forecast (the baseline assumption above)
+  #   estimated = B(t) from the forecast's own hourly balance (pce68.model.forecast.implied_storage): mean daily
+  #               deficit (GWh/day) / duration of the simulated batteries (one cycle a day; same stored energy
+  #               for 2 h and 4 h, decision of 29/11/2026). UPPER BOUND (assumption): the deficit may also come
+  #               from generation missing from the file.
+  #   manual    = GW per year below, from ENGIE's answer
+  # LIMIT: the price response g was learned on Oct 2025-Nov 2026, a market almost without batteries. Applied to a
+  # forecast that already holds storage, it probably overstates the effect of each GW added.
+  embedded_storage:
+    mode: none
+    manual: {2027: null, 2028: null, 2029: null, 2030: null, 2031: null, 2032: null, 2033: null,  # A FOURNIR (ENGIE)
+             2034: null, 2035: null, 2036: null, 2037: null, 2038: null, 2039: null, 2040: null}
+    evening_hours: [18, 23]       # local hours, both included, of the "evening" share of the deficit (diagnostic)
+    durations_h: [2, 4]           # GW equivalents written to the output table
+    output: data/processed/controles/implied_storage.csv
   # Gas and energy mix: changing gas in the z variables does NOT change p^E, which already carries ENGIE's
   # own gas assumption. Other gas or mix scenarios need other ENGIE forecast files (cases below).
   #
