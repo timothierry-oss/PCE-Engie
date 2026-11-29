@@ -77,3 +77,38 @@ def test_npv_discounting_degradation_and_reference_year():
     assert v_deg == pytest.approx(100 + 50)                     # second year loses half
     with pytest.raises(ValueError, match="degradation"):
         npv_1mw(2030, revenue, 100.0, 10.0, 0.07, 15, None)
+
+
+def test_marginal_revenue_from_a_base_already_in_the_forecast():
+    # B = 2 GW already earn 10 per MW (price taker on the forecast); a constant R(X) = 10 adds 10 per MW
+    m = marginal_revenue([3.0, 5.0], [10.0, 10.0], base_gw=2.0, base_revenue=10.0)
+    np.testing.assert_allclose(m["marginal_revenue"], [10.0, 10.0])
+    assert m["gw_from"].tolist() == [2.0, 3.0]
+    with pytest.raises(ValueError, match="above the base"):
+        marginal_revenue([1.0, 5.0], [10.0, 9.0], base_gw=2.0, base_revenue=10.0)
+
+
+def test_max_supportable_cost_is_the_present_value_of_the_revenues():
+    from pce68.economics import max_supportable_cost
+
+    rev = {y: 100.0 for y in range(2027, 2041)}
+    # no discounting: 10 years x 100
+    assert max_supportable_cost(2027, rev, 0.0, 10) == (pytest.approx(1000.0), 10)
+    # commissioned in 2035 for 10 years: only 2035-2040 are in the forecast (truncated, 6 years)
+    assert max_supportable_cost(2035, rev, 0.0, 10) == (pytest.approx(600.0), 6)
+    # 10 %, 2 years, revenues at the end of each year
+    v, n = max_supportable_cost(2027, rev, 0.1, 2)
+    assert v == pytest.approx(100 / 1.1 + 100 / 1.1 ** 2) and n == 2
+    # a year not computed (NaN) is not counted; degradation lowers later years
+    v, n = max_supportable_cost(2027, {**rev, 2028: float("nan")}, 0.0, 3, degradation=0.5)
+    assert n == 2 and v == pytest.approx(100 + 100 * 0.25)
+    assert np.isnan(max_supportable_cost(2027, {2027: float("nan")}, 0.0, 3)[0])
+
+
+def test_pv_cost_adds_the_discounted_fixed_costs():
+    from pce68.economics import pv_cost
+
+    assert pv_cost(300.0, 10.0, 0.0, 10) == pytest.approx(400.0)
+    assert pv_cost(300.0, 10.0, 0.07, 10) == pytest.approx(300 + sum(10 / 1.07 ** t for t in range(1, 11)))
+    with pytest.raises(ValueError, match="capex"):
+        pv_cost(None, 10.0, 0.07, 10)

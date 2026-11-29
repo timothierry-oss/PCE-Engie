@@ -20,6 +20,19 @@ after the last forecast year: revenue_after (€/MW/day converted) if given, oth
 the end of the forecast (it then undervalues late commissioning years) and the number of years used is
 returned so that the outputs can say so. NPVs of different commissioning years are compared after
 discounting them to the same reference year.
+
+MAXIMUM SUPPORTABLE COST (`max_supportable_cost`, phase 5.4): without costs, the question is inverted. The
+present value, at the start of the commissioning year, of the revenues of 1 MW is exactly the largest total
+cost (capex + present value of the fixed costs) it can bear and still break even. ENGIE only has to compare it
+with its own costs (`pv_cost` puts a published capex + fixed O&M on the same footing). Discount rate,
+lifetime and degradation come from config economics.calculation_grid: CALCULATION ASSUMPTIONS, not data.
+Revenues stop at the end of the forecast (2040): the years of life actually covered are returned. Years whose
+revenue is not computed (NaN, e.g. a fleet already in the forecast that year) are not counted either.
+
+With batteries already in the forecast (B GW), the marginal revenue starts at B, not at 0: at B GW the
+forecast price is the equilibrium price and a MW earns the price-taker revenue on it (`marginal_revenue` base
+point). The total revenue T(X) = R(X) X then assumes that the batteries already in the forecast earn the same
+revenue per MW as the added ones (they see the same prices): an ASSUMPTION.
 """
 
 from __future__ import annotations
@@ -55,22 +68,23 @@ def annualised_cost(capex_eur_kw: float, fixed_om_eur_kw_year: float, rate: floa
     return capex_eur_kw * annuity_factor(rate, years) + fixed_om_eur_kw_year
 
 
-def marginal_revenue(gw, revenue_per_mw) -> pd.DataFrame:
+def marginal_revenue(gw, revenue_per_mw, base_gw: float = 0.0, base_revenue: float = 0.0) -> pd.DataFrame:
     """Marginal revenue between consecutive powers of a grid (sorted), from the average revenue per MW.
 
-    `gw`: installed powers (GW, > 0); `revenue_per_mw`: average revenue R(X) at each power (any unit per MW).
-    The first segment starts at 0 GW, where the fleet earns nothing: its marginal revenue is R(X1).
-    Returns gw_from, gw_to, gw_mid and marginal_revenue (same unit as `revenue_per_mw`).
+    `gw`: installed powers (GW, > base_gw); `revenue_per_mw`: average revenue R(X) at each power (any unit per
+    MW). The first segment starts at `base_gw`: 0 by default, where the fleet earns nothing, so its marginal
+    revenue is R(X1); with B GW already in the forecast, at B where each MW earns `base_revenue` (see the
+    header). Returns gw_from, gw_to, gw_mid and marginal_revenue (same unit as `revenue_per_mw`).
     """
     x = np.asarray(gw, float)
     r = np.asarray(revenue_per_mw, float)
     order = np.argsort(x)
     x, r = x[order], r[order]
-    if (x <= 0).any() or len(np.unique(x)) != len(x):
-        raise ValueError("powers must be positive and distinct")
+    if (x <= base_gw).any() or len(np.unique(x)) != len(x):
+        raise ValueError("powers must be above the base power and distinct")
     total = r * x
-    x0 = np.concatenate([[0.0], x[:-1]])
-    t0 = np.concatenate([[0.0], total[:-1]])
+    x0 = np.concatenate([[float(base_gw)], x[:-1]])
+    t0 = np.concatenate([[float(base_gw) * float(base_revenue)], total[:-1]])
     return pd.DataFrame({"gw_from": x0, "gw_to": x, "gw_mid": (x0 + x) / 2,
                          "marginal_revenue": (total - t0) / (x - x0)})
 
@@ -122,3 +136,23 @@ def npv_1mw(install_year: int, revenue_keur_mw_year: dict, capex_eur_kw: float, 
         counted += 1
     ref = install_year if reference_year is None else reference_year
     return value / (1 + rate) ** (install_year - ref), counted
+
+
+def max_supportable_cost(install_year: int, revenue_keur_mw_year: dict, rate: float, lifetime: int,
+                         degradation: float = 0.0, revenue_after_eur_mw_day: float | None = None
+                         ) -> tuple[float, int]:
+    """Largest total cost (k€/MW at the start of `install_year`) that 1 MW commissioned then can bear.
+
+    = present value of its revenues over its life (see the header). Years without a finite revenue are skipped
+    (truncated). Returns (k€/MW, years of life counted); (NaN, 0) if no year has a revenue.
+    """
+    rev = {int(y): float(v) for y, v in revenue_keur_mw_year.items() if v is not None and np.isfinite(v)}
+    if not rev:
+        return float("nan"), 0
+    return npv_1mw(install_year, rev, 0.0, 0.0, rate, lifetime, degradation, revenue_after_eur_mw_day)
+
+
+def pv_cost(capex_eur_kw: float, fixed_om_eur_kw_year: float, rate: float, lifetime: int) -> float:
+    """Total cost of 1 MW at commissioning (k€/MW): capex + present value of the fixed O&M over its life."""
+    require(capex_eur_kw=capex_eur_kw, fixed_om_eur_kw_year=fixed_om_eur_kw_year)
+    return float(capex_eur_kw) + float(fixed_om_eur_kw_year) / annuity_factor(rate, int(lifetime))

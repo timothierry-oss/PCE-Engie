@@ -171,6 +171,50 @@ economics:
   revenue_after_forecast_eur_mw_day: null   # A FOURNIR (ENGIE ou source publiée) if wanted
   install_years: [2027, 2028, 2030, 2032, 2035]   # commissioning years compared ("build now or wait?")
   npv_reference_year: 2027          # NPVs of the different commissioning years are discounted to this year
+  # Maximum supportable cost (phase 5.4): the present value of the revenues of 1 MW commissioned in year Y is the
+  # largest total cost (capex + discounted fixed costs) it can bear and still break even.
+  # CALCULATION ASSUMPTIONS, NOT DATA (grid agreed with Paul on 29/11/2026): used ONLY for that ceiling, to be
+  # compared by ENGIE with its own costs. They do not replace discount_rate / lifetime_years above (still null).
+  calculation_grid:
+    discount_rates: [0.05, 0.07, 0.09]   # real, per year
+    lifetimes_years: [10, 15]
+    degradation_per_year: 0.0            # no degradation: the cost found is a ceiling
+  # Battery costs found in the literature review, drawn as bands on the maximum-supportable-cost figure (empty =
+  # nothing drawn). One item per source:
+  #   - {source: "...", url: "...", year: 2025, duration_h: 2, capex_eur_kw: 300, fixed_om_eur_kw_year: 8}
+  published_costs: []
+
+uncertainty:
+  # Phase 5: each unknown becomes a parameter, each parameter a range, and the grid of variants is computed
+  # (scripts/run_uncertainty.py runs scripts/14_lp_forecast.py once per variant; scripts/16_uncertainty.py
+  # summarises). CONFIDENTIAL: every output stays in data/ (ignored by git).
+  factors:
+    embedded_storage: [none, estimated]   # batteries already in the forecast (forecast.embedded_storage)
+    damping: [1.0, 0.75, 0.5]             # alpha of the price response (response.damping)
+    duration_h: [2, 4]
+    horizon: [month, day]                 # LP horizon: perfect foresight of the month, or day by day
+  central: {embedded_storage: none, damping: 1.0, horizon: month}   # central case, for each duration
+  runs: data/processed/forecast_lp/uncertainty   # one subfolder per variant, e.g. b-estimated_a0.75_4h_day
+  logs: data/logs/uncertainty                    # one log per variant
+  output: data/processed/uncertainty             # script 16
+  window: [2027, 2030]               # years averaged in the fan chart and the claims ("mean 2027-2030")
+  tornado: [{gw: 10, year: 2030}, {gw: 5, year: 2027}]   # reference points of the tornado chart
+  tornado_duration_h: 2
+  # Years where fewer than this share of the hours lie within the training domain (coverage,
+  # all_in_range_excl_ccgt_pct) are shaded "extrapolation" on every figure. A choice of presentation.
+  coverage_threshold_pct: 50
+  model_check_gw: [5, 10, 17]        # route A (script 12, emulator) against route B (script 14), central case
+  # Candidate conclusions checked in every variant. The thresholds are CHOICES OF WORDING, not results.
+  claims:
+    drop_pct: 50                     # 1. revenue per MW at drop_to_gw at least drop_pct % below drop_from_gw
+    drop_from_gw: 1
+    drop_to_gw: 17
+    duration_small_gw: [1, 5]        # 2. the 4 h battery earns more per MW than the 2 h at these GW...
+    duration_large_gw: 17            #    ... and less at this one (the crossover GW is given)
+    marginal_year: 2030              # 3. the fleet's marginal revenue turns negative beyond N GW that year
+    install_years: [2027, 2030]      # 4. a MW installed in the first year earns more over install_span years
+    install_span: 4                  #    than one installed in the second year, at constant GW
+    install_gw: [5, 10, 17]
 
 response:
   # scripts/13_price_response.py: response of the price to the batteries' net power, learned from OMIE's
