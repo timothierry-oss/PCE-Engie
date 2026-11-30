@@ -1,0 +1,14 @@
+{
+  "variant": "b-none_a1_4h_day",
+  "factors": {
+    "embedded_storage": "none",
+    "damping": 1.0,
+    "duration_h": 4.0,
+    "horizon": "day"
+  },
+  "years": null,
+  "seconds": 765.3,
+  "finished": "2026-11-29T23:51:48",
+  "commit": "373fa4c",
+  "command": "/Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage none --damping 1 --duration 4 --horizon day --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-none_a1_4h_day"
+}

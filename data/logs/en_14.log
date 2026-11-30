@@ -1,0 +1,61 @@
+Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Forecast: 122,736 hours, GW = [5, 10, 17], tranches of 500 MW
+  12/168 months, 8 s
+  24/168 months, 18 s
+  36/168 months, 27 s
+  48/168 months, 35 s
+  60/168 months, 44 s
+  72/168 months, 56 s
+  84/168 months, 65 s
+  96/168 months, 74 s
+  108/168 months, 83 s
+  120/168 months, 92 s
+  132/168 months, 101 s
+  144/168 months, 110 s
+  156/168 months, 120 s
+  168/168 months, 131 s
+
+Monthly equilibrium gap (%): median / max per GW
+    median   max
+gw              
+5      7.4  17.9
+10    15.2  40.6
+17    32.8  76.2
+
+17 GW:
+ year  price_E  price_lp  spread_E  spread_lp  spread_change_pct  revenue_price_taker  revenue_equilibrium  cycles_per_day  equilibrium_gap_pct_max  all_in_range_excl_ccgt_pct
+ 2027     86.1      85.4     116.6       45.7              -60.8                224.7                 51.3             0.8                     18.0                        82.8
+ 2028     64.2      63.4      86.7       25.9              -70.1                166.8                 21.6             0.7                     33.2                        80.1
+ 2029     60.6      60.0      77.9       21.4              -72.6                149.3                 14.1             0.7                     40.3                        71.3
+ 2030     62.3      61.9      71.7       18.9              -73.6                134.8                  9.5             0.6                     58.0                        47.5
+ 2031     69.0      68.8      70.7       19.0              -73.1                130.6                  8.6             0.5                     52.7                         0.0
+ 2032     69.0      68.8      72.5       19.6              -72.9                134.5                  8.7             0.5                     76.2                         0.0
+ 2033     70.9      70.7      72.8       20.0              -72.5                134.9                  9.7             0.6                     66.5                         0.0
+ 2034     72.9      72.7      74.1       20.0              -73.0                137.3                  9.6             0.6                     64.2                         0.0
+ 2035     75.8      75.5      75.9       21.7              -71.4                140.8                 11.9             0.6                     59.1                         0.0
+ 2036     76.1      75.6      79.0       22.4              -71.6                147.3                 12.8             0.6                     45.5                         0.0
+ 2037     76.8      76.1      82.1       23.2              -71.7                152.6                 13.8             0.6                     44.4                         0.0
+ 2038     76.0      75.4      83.0       23.2              -72.0                155.7                 13.5             0.6                     64.1                         0.0
+ 2039     75.4      74.8      83.0       23.1              -72.2                155.7                 13.6             0.6                     54.8                         0.0
+ 2040     74.1      73.4      84.1       23.3              -72.3                157.7                 14.0             0.6                     58.8                         0.0
+
+Saved to data/processed/forecast_lp/ (ignored by git)
+      148.10 real       437.23 user       127.83 sys
+           488046592  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              133488  page reclaims
+                1565  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                2009  voluntary context switches
+             6136806  involuntary context switches
+           119292685  instructions retired
+            47472021  cycles elapsed
+            10978560  peak memory footprint

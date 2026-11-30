@@ -1,0 +1,61 @@
+Variant base_case_2h_grid_gw5-10-17_train20260501_20261112. Fixed assumptions: gas 60.5 €/MWh, CO2 77.2 €/t, pumping consumption -154 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Forecast: 122,736 hours, 168 months, fleets ['5', '10', '17'], tranches of 250 MW
+  12/168 months, 17 s
+  24/168 months, 33 s
+  36/168 months, 49 s
+  48/168 months, 65 s
+  60/168 months, 81 s
+  72/168 months, 98 s
+  84/168 months, 117 s
+  96/168 months, 134 s
+  108/168 months, 151 s
+  120/168 months, 169 s
+  132/168 months, 186 s
+  144/168 months, 204 s
+  156/168 months, 222 s
+  168/168 months, 240 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+5                4.79        15.49            3.02
+10              10.71        33.34            3.21
+17              25.06        69.10            3.24
+
+17:
+ year  installed_gw_mean  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027               17.0     86.1     116.6       42.0                           224.7                            45.3                              16.5             0.8                         3.4                        75.8
+ 2028               17.0     64.2      86.7       23.4                           166.8                            18.6                               6.8             0.7                         3.3                        71.7
+ 2029               17.0     60.6      77.9       19.3                           149.3                            11.9                               4.4             0.6                         3.2                        62.2
+ 2030               17.0     62.3      71.7       17.2                           134.8                             8.0                               2.9             0.5                         3.3                        40.7
+ 2031               17.0     69.0      70.7       17.2                           130.6                             7.0                               2.6             0.5                         3.1                         0.0
+ 2032               17.0     69.0      72.5       17.9                           134.5                             7.4                               2.7             0.5                         3.3                         0.0
+ 2033               17.0     70.9      72.8       17.9                           134.9                             7.4                               2.7             0.5                         3.2                         0.0
+ 2034               17.0     72.9      74.1       18.3                           137.3                             7.6                               2.8             0.5                         3.2                         0.0
+ 2035               17.0     75.8      75.9       19.7                           140.8                             9.5                               3.5             0.5                         3.2                         0.0
+ 2036               17.0     76.1      79.0       20.5                           147.3                            10.5                               3.8             0.5                         3.0                         0.0
+ 2037               17.0     76.8      82.1       21.3                           152.6                            11.7                               4.3             0.5                         3.3                         0.0
+ 2038               17.0     76.0      83.0       21.5                           155.7                            11.5                               4.2             0.6                         3.3                         0.0
+ 2039               17.0     75.4      83.0       21.4                           155.7                            11.8                               4.3             0.6                         3.3                         0.0
+ 2040               17.0     74.1      84.1       21.6                           157.7                            12.5                               4.6             0.6                         3.3                         0.0
+
+Saved to data/processed/forecast_lp/base_case_2h_grid_gw5-10-17_train20260501_20261112/ (ignored by git)
+      267.23 real       540.60 user       144.60 sys
+           533053440  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              132453  page reclaims
+                4485  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                3040  voluntary context switches
+             7750450  involuntary context switches
+           174925332  instructions retired
+            82705580  cycles elapsed
+            11011328  peak memory footprint

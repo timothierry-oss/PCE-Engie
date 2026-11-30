@@ -1,0 +1,32 @@
+271,296 filas comunes, 02/01/2026–11/11/2026, entrenamientos: 2026, Q4 2025 + 2026
+
+      training       model   rows  price_MAE_eur_mwh  price_RMSE_eur_mwh  price_MAE_p0_below_5  price_MAE_p0_above_5  spread_error_pct_mean_over_GW  revenue_error_pct_mean_over_GW  spread_error_17GW_eur_mwh  revenue_error_17GW_eur_mw_day
+Q4 2025 + 2026   gbm_delta 271296               4.58                7.76                  2.52                  5.22                           5.84                            5.57                       8.23                          10.51
+          2026   gbm_delta 271296               4.74                7.94                  2.42                  5.45                           7.08                            6.55                       9.87                          12.27
+Q4 2025 + 2026    gbm_p0sq 271296               5.21               11.02                  2.74                  5.98                          10.91                            6.77                      18.02                          16.51
+          2026    gbm_p0sq 271296               6.13               14.47                  2.76                  7.17                          12.47                            2.02                      21.19                           8.86
+Q4 2025 + 2026 ridge_delta 271296               7.19               10.63                  8.24                  6.87                          12.15                           10.61                      10.07                          11.70
+Q4 2025 + 2026  ridge_p0sq 271296               7.48               12.82                  4.14                  8.51                          17.35                           22.62                      23.12                          46.37
+          2026 ridge_delta 271296               7.51               10.96                  7.93                  7.38                          13.59                           11.79                      12.55                          14.90
+          2026  ridge_p0sq 271296               8.13               13.89                  4.06                  9.39                          17.12                           22.84                      22.99                          46.74
+             -   no_impact 271296               8.82               18.72                  3.76                 10.38                          52.64                           60.55                      68.27                         118.34
+
+Guardado en reports/modelo/comparacion/
+        6.42 real         5.93 user         0.38 sys
+           765411328  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               94818  page reclaims
+                 585  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                1502  voluntary context switches
+                1082  involuntary context switches
+           105322370  instructions retired
+            41107551  cycles elapsed
+            10978560  peak memory footprint

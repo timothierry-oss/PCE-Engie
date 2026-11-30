@@ -196,7 +196,7 @@ Questions ouvertes pour ENGIE :
 
 ## Règles de travail
 
-- Le dépôt GitHub (timothierry-oss/PCE-Engie) est **public** : n'y mets ni données confidentielles ENGIE, ni documents du client, ni coordonnées de personnes. Les dossiers `data/` et `docs/` sont ignorés par git (`.gitignore`) ; garde-les ainsi.
+- Le dépôt GitHub (timothierry-oss/PCE-Engie) est **public**. Le 30/11/2026, Paul a indiqué qu'ENGIE autorise la publication de tout le projet, données et résultats dérivés de la prévision compris : `data/`, `docs/`, `Claude outputs/` et `reports/*.xlsx` sont versionnés depuis cette date. Restent hors du dépôt : `.env` (jeton ESIOS personnel), les caches et `.vscode/settings.json`. Pas de coordonnées de personnes.
 - Le token ESIOS est dans `.env` (racine du projet, ignoré par git) : il peut y rester, mais **ne le commite jamais** (avant un commit, vérifier avec `git status` que `.env` n'y figure pas).
 - Les documents de référence (slides du client, PDF sur la crise du 28/04/2025, courbe en canard, etc.) peuvent être placés dans `docs/` pour lecture, sans les commiter.
 - Avant de modifier un fichier, dis ce que tu vas changer. N'écrase pas `reports/*.xlsx` à la main : ils sont régénérés par le script.

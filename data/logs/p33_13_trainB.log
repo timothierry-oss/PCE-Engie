@@ -1,0 +1,64 @@
+39,172 periods, 17 levels, 28 z variables
+Training (18,820 training periods, 2026-05-01 - 2026-11-12): 6 s
+
+Static error of the effect on the price (test periods, €/MWh):
+ level_gw  true_mean_eur_mwh  pred_mean_eur_mwh  MAE_model  MAE_no_response  median_abs_err_model
+    -17.0             -71.63             -76.43      21.88            71.63                 13.01
+    -12.0             -54.61             -68.62      17.05            54.61                 14.44
+     -8.0             -40.85             -56.82      20.08            40.85                 18.93
+     -5.0             -25.76             -37.35      15.03            25.76                 15.56
+     -3.0             -15.70             -21.22       9.00            15.70                  7.59
+     -2.0             -10.73             -14.74       7.03            10.73                  6.07
+     -1.0              -5.61              -7.89       4.39             5.61                  3.52
+     -0.5              -2.92              -4.34       2.73             2.92                  2.14
+      0.5               3.23               4.39       2.98             3.23                  2.77
+      1.0               6.54               8.44       5.19             6.54                  4.46
+      2.0              13.82              16.72       9.05            13.82                  6.86
+      3.0              21.87              25.43      12.90            21.87                  9.67
+      5.0              40.89              45.38      22.70            40.89                 17.55
+      8.0              76.65              79.87      34.12            76.65                 30.83
+     12.0             133.43             138.06      43.69           133.43                 42.00
+     17.0             202.47             203.65      41.76           202.47                 35.12
+  2 GW done (6 s), largest equilibrium gap 11.2 %
+  5 GW done (10 s), largest equilibrium gap 21.0 %
+  10 GW done (17 s), largest equilibrium gap 40.1 %
+  17 GW done (19 s), largest equilibrium gap 46.3 %
+
+End to end, test months:
+ gw             source  mean_price  spread_2h  revenue_eur_mw_day  revenue_keur_mw_year  cycles_per_day  price_MAE_vs_simulator  equilibrium_gap_pct
+  2          simulator       54.05      63.92              115.21                 42.05            0.98                    0.00                  NaN
+  2        price_taker       55.01      82.14              161.67                 59.01            1.00                    2.56                  NaN
+  2        lp_response       54.93      66.36              116.42                 42.49            1.00                    1.98                11.19
+  2 emulator_gbm_delta       54.36      67.00              125.78                 45.91            0.98                    2.46                  NaN
+  5          simulator       53.34      51.10               84.56                 30.86            0.99                    0.00                  NaN
+  5        price_taker       55.01      82.14              161.67                 59.01            1.00                    5.37                  NaN
+  5        lp_response       54.57      50.76               78.20                 28.54            0.97                    3.47                20.96
+  5 emulator_gbm_delta       53.57      57.44               99.11                 36.18            0.99                    3.50                  NaN
+ 10          simulator       52.80      38.25               53.24                 19.43            1.00                    0.00                  NaN
+ 10        price_taker       55.01      82.14              161.67                 59.01            1.00                    9.50                  NaN
+ 10        lp_response       54.08      35.57               42.71                 15.59            0.86                    4.64                40.06
+ 10 emulator_gbm_delta       52.82      46.02               65.84                 24.03            1.00                    4.67                  NaN
+ 17          simulator       52.34      28.20               30.94                 11.29            0.86                    0.00                  NaN
+ 17        price_taker       55.01      82.14              161.67                 59.01            1.00                   12.94                  NaN
+ 17        lp_response       53.75      26.56               22.77                  8.31            0.65                    5.36                46.28
+ 17 emulator_gbm_delta       52.20      38.95               44.42                 16.21            0.86                    5.61                  NaN
+
+Final model (2026-05-01 - 2026-11-12) saved (0 s): data/processed/price_response_20251001_20261112_train20260501_20261112.joblib
+       61.57 real       145.44 user        59.66 sys
+           585285632  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              197101  page reclaims
+                 134  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                1746  voluntary context switches
+             5485340  involuntary context switches
+           113752501  instructions retired
+            46474997  cycles elapsed
+            11060480  peak memory footprint

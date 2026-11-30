@@ -1,0 +1,7 @@
+gw,year,duration_h,central,factor,low,high,width,value_α 1,value_α 0.75,value_α 0.5,value_B none,value_B estimated,value_month,value_day
+10,2030,2,10.36,damping,10.36,20.72,10.36,10.36,14.48,20.72,,,,
+10,2030,2,10.36,embedded_storage,10.36,14.90,4.54,,,,10.36,14.90,,
+10,2030,2,10.36,horizon,9.31,10.36,1.05,,,,,,10.36,9.31
+5,2027,2,50.52,damping,50.52,63.24,12.71,50.52,56.32,63.24,,,,
+5,2027,2,50.52,embedded_storage,50.52,53.53,3.01,,,,50.52,53.53,,
+5,2027,2,50.52,horizon,48.28,50.52,2.24,,,,,,50.52,48.28

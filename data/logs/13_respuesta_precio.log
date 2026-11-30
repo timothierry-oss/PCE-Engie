@@ -1,0 +1,82 @@
+Curvas preparadas: 39,172 periodos, 5 s
+  nivel -17 GW (1/17), 10 s
+  nivel -12 GW (2/17), 12 s
+  nivel -8 GW (3/17), 14 s
+  nivel -5 GW (4/17), 16 s
+  nivel -3 GW (5/17), 18 s
+  nivel -2 GW (6/17), 21 s
+  nivel -1 GW (7/17), 23 s
+  nivel -0.5 GW (8/17), 25 s
+  nivel +0 GW (9/17), 25 s
+  nivel +0.5 GW (10/17), 27 s
+  nivel +1 GW (11/17), 29 s
+  nivel +2 GW (12/17), 32 s
+  nivel +3 GW (13/17), 34 s
+  nivel +5 GW (14/17), 36 s
+  nivel +8 GW (15/17), 38 s
+  nivel +12 GW (16/17), 40 s
+  nivel +17 GW (17/17), 43 s
+39,172 periodos, 17 niveles, 28 variables z
+Entrenamiento (29,184 periodos de entrenamiento): 7 s
+
+Error estatico del efecto sobre el precio (periodos de prueba, €/MWh):
+ level_gw  true_mean_eur_mwh  pred_mean_eur_mwh  MAE_model  MAE_no_response  median_abs_err_model
+    -17.0            -158.07            -164.41      34.80           158.07                 20.16
+    -12.0            -129.93            -111.55      29.27           129.93                 20.07
+     -8.0             -84.74             -77.18      20.79            84.74                 14.48
+     -5.0             -51.41             -47.50      15.04            51.41                 11.95
+     -3.0             -31.14             -25.98      12.52            31.14                  9.09
+     -2.0             -20.61             -18.43       9.61            20.61                  7.32
+     -1.0             -10.36             -11.92       6.54            10.36                  5.05
+     -0.5              -5.27              -6.57       4.12             5.27                  3.04
+      0.5               5.63               4.05       3.85             5.63                  2.68
+      1.0              11.03               9.03       6.81            11.03                  5.44
+      2.0              21.53              19.27      11.06            21.53                  9.16
+      3.0              32.15              27.51      14.13            32.15                 11.92
+      5.0              54.94              48.47      17.41            54.94                 15.32
+      8.0              89.74              82.61      21.27            89.74                 17.68
+     12.0             134.15             141.31      24.65           134.15                 19.48
+     17.0             180.81             201.56      32.31           180.81                 29.69
+  2 GW listo (2 s), brecha de equilibrio maxima 4.3 %
+  5 GW listo (5 s), brecha de equilibrio maxima 5.1 %
+  10 GW listo (7 s), brecha de equilibrio maxima 5.9 %
+  17 GW listo (13 s), brecha de equilibrio maxima 8.7 %
+
+Punta a punta, meses de prueba:
+ gw             source  mean_price  spread_2h  revenue_eur_mw_day  cycles_per_day  price_MAE_vs_simulator  equilibrium_gap_pct
+  2          simulator      148.80     170.72              318.63            1.04                    0.00                  NaN
+  2        price_taker      149.22     198.67              386.86            1.00                    4.10                  NaN
+  2        lp_response      148.45     171.77              312.00            1.00                    2.72                 4.26
+  2 emulator_gbm_delta      148.48     172.23              327.37            1.04                    3.81                  NaN
+  5          simulator      149.06     148.06              263.64            1.01                    0.00                  NaN
+  5        price_taker      149.22     198.67              386.86            1.00                    9.00                  NaN
+  5        lp_response      149.15     147.49              254.54            1.00                    5.34                 5.07
+  5 emulator_gbm_delta      148.64     153.34              274.30            1.01                    5.38                  NaN
+ 10          simulator      149.68     125.00              208.23            0.98                    0.00                  NaN
+ 10        price_taker      149.22     198.67              386.86            1.00                   15.90                  NaN
+ 10        lp_response      148.78     120.72              194.49            0.99                    7.39                 5.93
+ 10 emulator_gbm_delta      149.43     130.00              211.76            0.98                    7.17                  NaN
+ 17          simulator      150.15      98.51              144.35            0.93                    0.00                  NaN
+ 17        price_taker      149.22     198.67              386.86            1.00                   25.81                  NaN
+ 17        lp_response      148.79      93.98              133.88            0.93                    8.29                 8.69
+ 17 emulator_gbm_delta      150.05     106.56              153.30            0.93                    9.69                  NaN
+
+Modelo final entrenado y guardado (10 s): data/processed/respuesta_precio_20251001_20261112.joblib
+      961.46 real       209.25 user        42.78 sys
+          1464041472  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              233154  page reclaims
+                 405  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                 996  voluntary context switches
+             3450381  involuntary context switches
+           106893954  instructions retired
+            39970139  cycles elapsed
+            11060480  peak memory footprint

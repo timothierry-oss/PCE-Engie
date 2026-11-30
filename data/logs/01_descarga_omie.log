@@ -1,0 +1,30 @@
+Descargando 2155 dias (2021-01-01 a 2026-11-25) en /Users/paul.jhl/Projets/PCE-Engie/data/raw/omie ...
+2021: zip anual con 365 dias
+2022: zip anual con 365 dias
+2023: tampoco hay zip anual (404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_2023.zip)
+2023-05-28: 404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_20230528.1
+2024: tampoco hay zip anual (404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_2024.zip)
+2024-08-05: HTTPSConnectionPool(host='www.omie.es', port=443): Read timed out. (read timeout=30)
+2025: tampoco hay zip anual (404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_2025.zip)
+2025-10-30: 404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_20251030.1
+2025-11-27: 404 Client Error: Not Found for url: https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_20251127.1
+Fallaron 4 dias; relanza el script para reintentarlos.
+Escrito /Users/paul.jhl/Projets/PCE-Engie/data/processed/precios_omie.parquet: 81795 periodos, 2020-12-31 23:00:00+00:00 a 2026-11-25 22:45:00+00:00
+      642.78 real        13.88 user         1.86 sys
+           134414336  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               37242  page reclaims
+                3907  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                1450  messages sent
+                2977  messages received
+                   1  signals received
+                3389  voluntary context switches
+               18316  involuntary context switches
+           188306654  instructions retired
+            88750975  cycles elapsed
+            11109632  peak memory footprint

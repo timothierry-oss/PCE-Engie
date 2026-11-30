@@ -1,0 +1,14 @@
+{
+  "variant": "b-estimated_a0.75_2h_day",
+  "factors": {
+    "embedded_storage": "estimated",
+    "damping": 0.75,
+    "duration_h": 2.0,
+    "horizon": "day"
+  },
+  "years": null,
+  "seconds": 430.4,
+  "finished": "2026-11-30T01:14:08",
+  "commit": "373fa4c",
+  "command": "/Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage estimated --damping 0.75 --duration 2 --horizon day --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-estimated_a0.75_2h_day"
+}

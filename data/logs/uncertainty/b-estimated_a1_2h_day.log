@@ -1,0 +1,58 @@
+# 2026-11-30 00:48:55  /Users/paul.jhl/.venvs/pce68/bin/python /Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage estimated --damping 1 --duration 2 --horizon day --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-estimated_a1_2h_day
+Variant b-estimated_a1_2h_day. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Implied storage per year written to data/processed/controles/implied_storage.csv (UPPER BOUND (assumption): the deficit may also come from generation missing from the forecast file, not only from batteries discharging.)
+Forecast: 122,736 hours, 168 months, fleets ['1', '2', '3', '5', '7.5', '10', '12.5', '15', '17'], tranches of 250 MW
+Batteries already in the forecast (estimated), GW per year: 2027: 0.71, 2028: 1.02, 2029: 1.87, 2030: 2.62, 2031: 3.87, 2032: 4.29, 2033: 5.03, 2034: 5.02, 2035: 5.02, 2036: 5.55, 2037: 6.08, 2038: 6.73, 2039: 7.58, 2040: 7.70
+  fleet 1: 156 of 168 months already in the forecast (not computed)
+  fleet 2: 132 of 168 months already in the forecast (not computed)
+  fleet 3: 120 of 168 months already in the forecast (not computed)
+  fleet 5: 96 of 168 months already in the forecast (not computed)
+  fleet 7.5: 24 of 168 months already in the forecast (not computed)
+  12/168 months, 35 s
+  24/168 months, 67 s
+  36/168 months, 100 s
+  48/168 months, 133 s
+  60/168 months, 162 s
+  72/168 months, 188 s
+  84/168 months, 210 s
+  96/168 months, 234 s
+  108/168 months, 255 s
+  120/168 months, 278 s
+  132/168 months, 299 s
+  144/168 months, 320 s
+  156/168 months, 338 s
+  168/168 months, 356 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+1                0.29         0.54            0.56
+2                0.81         1.54            1.19
+3                1.26         2.32            1.56
+5                1.88         3.30            1.85
+7.5              2.64         6.71            2.12
+10               3.95        11.74            2.45
+12.5             5.89        19.13            2.61
+15               8.77        36.02            2.65
+17              12.21        53.72            2.68
+
+17:
+ year  installed_gw_total  added_gw   status  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027                17.0      16.3 computed     86.1     116.6       43.9                           211.1                            49.9                              18.2             0.8                         2.7                        82.8
+ 2028                17.0      16.0 computed     64.2      86.7       25.0                           155.8                            21.9                               8.0             0.8                         2.7                        80.1
+ 2029                17.0      15.1 computed     60.6      77.9       20.4                           139.4                            14.9                               5.5             0.8                         2.6                        71.3
+ 2030                17.0      14.4 computed     62.3      71.7       18.0                           126.5                            10.7                               3.9             0.7                         2.5                        47.5
+ 2031                17.0      13.1 computed     69.0      70.7       19.2                           123.4                            12.0                               4.4             0.7                         2.6                         0.0
+ 2032                17.0      12.7 computed     69.0      72.5       19.8                           126.6                            12.5                               4.6             0.7                         2.7                         0.0
+ 2033                17.0      12.0 computed     70.9      72.8       22.0                           127.2                            16.9                               6.2             0.7                         2.6                         0.0
+ 2034                17.0      12.0 computed     72.9      74.1       22.5                           129.4                            17.3                               6.3             0.7                         2.7                         0.0
+ 2035                17.0      12.0 computed     75.8      75.9       24.2                           132.8                            20.1                               7.3             0.7                         2.7                         0.0
+ 2036                17.0      11.4 computed     76.1      79.0       26.6                           138.7                            24.6                               9.0             0.7                         2.7                         0.0
+ 2037                17.0      10.9 computed     76.8      82.1       28.3                           144.8                            28.1                              10.2             0.8                         2.7                         0.0
+ 2038                17.0      10.3 computed     76.0      83.0       30.2                           146.4                            31.1                              11.4             0.8                         2.8                         0.0
+ 2039                17.0       9.4 computed     75.4      83.0       32.7                           146.8                            36.4                              13.3             0.8                         2.7                         0.0
+ 2040                17.0       9.3 computed     74.1      84.1       33.6                           149.0                            38.9                              14.2             0.8                         2.7                         0.0
+
+Saved to data/processed/forecast_lp/uncertainty/b-estimated_a1_2h_day/ (ignored by git)
+# exit code 0 after 420 s

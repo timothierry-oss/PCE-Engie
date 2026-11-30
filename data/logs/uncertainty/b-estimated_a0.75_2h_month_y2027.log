@@ -1,0 +1,27 @@
+# 2026-11-29 23:08:42  /Users/paul.jhl/.venvs/pce68/bin/python /Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage estimated --damping 0.75 --duration 2 --horizon month --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty_y2027/b-estimated_a0.75_2h_month --years 2027
+Variant b-estimated_a0.75_2h_month. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Implied storage per year written to data/processed/controles/implied_storage.csv (UPPER BOUND (assumption): the deficit may also come from generation missing from the forecast file, not only from batteries discharging.)
+Forecast: 8,760 hours, 12 months, fleets ['1', '2', '3', '5', '7.5', '10', '12.5', '15', '17'], tranches of 250 MW
+Batteries already in the forecast (estimated), GW per year: 2027: 0.71
+  12/12 months, 54 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+1                0.14         0.29            0.31
+2                0.41         0.62            0.81
+3                0.53         0.79            0.95
+5                0.83         1.29            1.27
+7.5              1.15         1.74            1.60
+10               1.46         2.47            1.74
+12.5             1.87         3.06            1.98
+15               2.36         3.52            1.96
+17               2.81         4.05            2.13
+
+17:
+ year  installed_gw_total  added_gw   status  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027                17.0      16.3 computed     86.1     116.6       55.1                           224.7                            75.4                              27.5             0.9                         2.1                        82.8
+
+Saved to data/processed/forecast_lp/uncertainty_y2027/b-estimated_a0.75_2h_month/ (ignored by git)
+# exit code 0 after 69 s

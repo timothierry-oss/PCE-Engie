@@ -1,0 +1,56 @@
+# 2026-11-30 00:55:54  /Users/paul.jhl/.venvs/pce68/bin/python /Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage estimated --damping 1 --duration 4 --horizon month --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-estimated_a1_4h_month
+Variant b-estimated_a1_4h_month. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Implied storage per year written to data/processed/controles/implied_storage.csv (UPPER BOUND (assumption): the deficit may also come from generation missing from the forecast file, not only from batteries discharging.)
+Forecast: 122,736 hours, 168 months, fleets ['1', '2', '3', '5', '7.5', '10', '12.5', '15', '17'], tranches of 250 MW
+Batteries already in the forecast (estimated), GW per year: 2027: 0.36, 2028: 0.51, 2029: 0.93, 2030: 1.31, 2031: 1.94, 2032: 2.14, 2033: 2.52, 2034: 2.51, 2035: 2.51, 2036: 2.78, 2037: 3.04, 2038: 3.36, 2039: 3.79, 2040: 3.85
+  fleet 1: 132 of 168 months already in the forecast (not computed)
+  fleet 2: 108 of 168 months already in the forecast (not computed)
+  fleet 3: 48 of 168 months already in the forecast (not computed)
+  12/168 months, 50 s
+  24/168 months, 96 s
+  36/168 months, 143 s
+  48/168 months, 189 s
+  60/168 months, 234 s
+  72/168 months, 279 s
+  84/168 months, 322 s
+  96/168 months, 366 s
+  108/168 months, 410 s
+  120/168 months, 453 s
+  132/168 months, 493 s
+  144/168 months, 530 s
+  156/168 months, 564 s
+  168/168 months, 601 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+1                0.27         0.64            0.79
+2                0.57         1.39            1.24
+3                0.88         2.64            1.68
+5                2.03         5.05            2.60
+7.5              4.97        13.83            3.33
+10              10.38        43.99            3.63
+12.5            19.75        58.85            3.70
+15              26.69        68.54            3.67
+17              31.57        73.92            3.64
+
+17:
+ year  installed_gw_total  added_gw   status  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027                17.0      16.6 computed     86.1     107.2       24.4                           401.6                            24.7                               9.0             0.6                         4.2                        82.8
+ 2028                17.0      16.5 computed     64.2      79.4       14.9                           297.1                             9.4                               3.4             0.5                         3.8                        80.1
+ 2029                17.0      16.1 computed     60.6      70.8       13.4                           263.8                             7.5                               2.8             0.4                         3.7                        71.3
+ 2030                17.0      15.7 computed     62.3      64.6       12.9                           235.0                             6.1                               2.2             0.4                         3.5                        47.5
+ 2031                17.0      15.1 computed     69.0      62.8       13.2                           222.2                             5.1                               1.9             0.3                         3.3                         0.0
+ 2032                17.0      14.9 computed     69.0      64.1       13.9                           227.3                             6.3                               2.3             0.3                         3.5                         0.0
+ 2033                17.0      14.5 computed     70.9      64.5       14.2                           228.5                             6.1                               2.2             0.4                         3.5                         0.0
+ 2034                17.0      14.5 computed     72.9      65.7       14.2                           232.0                             5.8                               2.1             0.4                         3.5                         0.0
+ 2035                17.0      14.5 computed     75.8      67.1       14.7                           238.1                             6.7                               2.4             0.4                         3.5                         0.0
+ 2036                17.0      14.2 computed     76.1      70.2       15.2                           249.7                             7.4                               2.7             0.4                         3.6                         0.0
+ 2037                17.0      14.0 computed     76.8      72.7       15.8                           259.2                             8.2                               3.0             0.4                         3.7                         0.0
+ 2038                17.0      13.6 computed     76.0      73.7       16.1                           263.9                             9.4                               3.4             0.4                         3.7                         0.0
+ 2039                17.0      13.2 computed     75.4      73.8       15.9                           265.2                             9.2                               3.4             0.4                         3.7                         0.0
+ 2040                17.0      13.1 computed     74.1      74.9       16.0                           270.7                             9.8                               3.6             0.5                         3.8                         0.0
+
+Saved to data/processed/forecast_lp/uncertainty/b-estimated_a1_4h_month/ (ignored by git)
+# exit code 0 after 663 s

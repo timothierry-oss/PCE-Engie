@@ -1,0 +1,21 @@
+Variant base_case_2h_pniec. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+trajectory 'pniec': a trajectory needs at least two years with a value (the others may be null). Fill it in config forecast.trajectories (values marked A FOURNIR).
+       10.63 real         9.71 user         0.34 sys
+           476119040  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               71645  page reclaims
+                3538  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                2679  voluntary context switches
+                2323  involuntary context switches
+           166706391  instructions retired
+            74300152  cycles elapsed
+            11076864  peak memory footprint

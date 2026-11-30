@@ -1,0 +1,79 @@
+Curves prepared: 1344 periods, 0 s
+Simulation: 14 days, 1344 periods, 20 tranches, 1 s
+
+Summary per day (analysed):
+       day  revenue_eur_mw  equivalent_cycles  mean_price_base  mean_price_fleet  spread_2h_base  spread_2h_fleet
+2026-09-02          225.65               1.09           159.86            159.95          174.91           113.32
+2026-09-03          260.75               1.09           155.76            159.08          245.28           130.21
+2026-09-04          202.57               1.03           169.49            168.85          161.12           114.70
+2026-09-05          228.57               0.80           138.04            141.98          217.38           167.05
+2026-09-06          455.21               1.06           139.94            136.66          242.16           218.87
+2026-09-07          218.74               1.01           172.00            172.72          182.70           125.18
+2026-09-08          162.36               0.95           151.62            156.51          182.90           131.32
+2026-09-09          120.65               0.32           107.60            106.64          203.69           195.40
+2026-09-10          578.18               1.62           145.01            145.64          260.31           185.22
+2026-09-11          368.60               1.19           144.49            149.13          230.52           174.80
+2026-09-12          302.08               0.79           118.14            115.90          210.30           199.80
+2026-09-13          241.47               0.57           121.34            119.75          233.40           225.41
+
+Totals over the analysed days:
+analysed_days                     12.00
+gw                                 5.00
+revenue_eur                 16824130.15
+revenue_eur_mw                  3364.83
+revenue_eur_mw_day               280.40
+price_taker_1mw_eur_mw_day       381.91
+cycles_per_day                     0.96
+stored_start_pct                  20.62
+stored_end_pct                    66.88
+stored_change_mwh               4625.00
+stored_change_valued_eur      667854.18
+mean_price_base                  143.61
+mean_price_fleet                 144.40
+spread_2h_base                   212.06
+spread_2h_fleet                  165.11
+cycle_budget                      14.00
+cycles_tranche1                   14.00
+
+Tranches:
+ tranche    mw  active  margin_seen_eur_mw  final_revenue_eur_mw  final_revenue_analysed_eur_mw  equivalent_cycles
+       1 250.0    True             5839.72               4062.53                        3178.55               14.0
+       2 250.0    True             5674.48               4063.42                        3180.11               14.0
+       3 250.0    True             5538.50               4070.46                        3186.13               14.0
+       4 250.0    True             5403.66               4066.38                        3239.06               14.0
+       5 250.0    True             5292.50               4074.10                        3189.18               14.0
+       6 250.0    True             5200.93               4067.73                        3183.07               14.0
+       7 250.0    True             5085.29               4066.35                        3231.94               14.0
+       8 250.0    True             4978.63               4069.50                        3298.88               14.0
+       9 250.0    True             4863.93               4069.94                        3355.64               14.0
+      10 250.0    True             4777.94               4062.81                        3297.76               14.0
+      11 250.0    True             4697.15               4071.04                        3299.82               14.0
+      12 250.0    True             4625.64               4069.44                        3411.10               14.0
+      13 250.0    True             4559.13               4070.46                        3467.71               14.0
+      14 250.0    True             4491.68               4065.84                        3458.72               14.0
+      15 250.0    True             4432.62               4063.50                        3454.72               14.0
+      16 250.0    True             4389.02               4061.83                        3667.66               14.0
+      17 250.0    True             4323.05               4071.42                        3513.73               14.0
+      18 250.0    True             4264.39               4072.95                        3564.73               14.0
+      19 250.0    True             4208.29               4065.81                        3564.80               14.0
+      20 250.0    True             4150.37               4045.92                        3553.20               14.0
+
+Saved to reports/simulation_lp/
+        3.27 real         2.99 user         0.19 sys
+           306544640  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               37388  page reclaims
+                 777  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                 533  voluntary context switches
+                2441  involuntary context switches
+            99737662  instructions retired
+            38342650  cycles elapsed
+            11011328  peak memory footprint

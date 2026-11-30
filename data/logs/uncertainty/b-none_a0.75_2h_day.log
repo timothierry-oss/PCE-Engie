@@ -1,0 +1,51 @@
+# 2026-11-29 23:51:48  /Users/paul.jhl/.venvs/pce68/bin/python /Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage none --damping 0.75 --duration 2 --horizon day --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-none_a0.75_2h_day
+Variant b-none_a0.75_2h_day. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Forecast: 122,736 hours, 168 months, fleets ['1', '2', '3', '5', '7.5', '10', '12.5', '15', '17'], tranches of 250 MW
+  12/168 months, 53 s
+  24/168 months, 104 s
+  36/168 months, 148 s
+  48/168 months, 197 s
+  60/168 months, 247 s
+  72/168 months, 298 s
+  84/168 months, 344 s
+  96/168 months, 391 s
+  108/168 months, 439 s
+  120/168 months, 486 s
+  132/168 months, 535 s
+  144/168 months, 586 s
+  156/168 months, 635 s
+  168/168 months, 682 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+1                0.88         1.95            1.08
+2                1.33         2.51            1.38
+3                1.53         3.22            1.48
+5                2.32         5.40            1.78
+7.5              3.08         8.59            1.84
+10               4.26        13.31            1.98
+12.5             5.89        23.57            2.00
+15               8.32        39.56            2.04
+17              10.74        51.53            2.11
+
+17:
+ year  installed_gw_total  added_gw   status  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027                17.0      17.0 computed     86.1     116.6       52.4                           211.1                            67.5                              24.6             0.9                         2.2                        82.8
+ 2028                17.0      17.0 computed     64.2      86.7       30.8                           155.8                            33.5                              12.2             0.8                         2.2                        80.1
+ 2029                17.0      17.0 computed     60.6      77.9       23.8                           139.4                            21.5                               7.9             0.8                         2.1                        71.3
+ 2030                17.0      17.0 computed     62.3      71.7       19.6                           126.5                            14.1                               5.1             0.7                         2.0                        47.5
+ 2031                17.0      17.0 computed     69.0      70.7       19.1                           123.4                            12.1                               4.4             0.7                         2.0                         0.0
+ 2032                17.0      17.0 computed     69.0      72.5       19.1                           126.6                            11.4                               4.2             0.7                         2.0                         0.0
+ 2033                17.0      17.0 computed     70.9      72.8       20.0                           127.2                            13.3                               4.8             0.7                         2.1                         0.0
+ 2034                17.0      17.0 computed     72.9      74.1       20.7                           129.4                            14.0                               5.1             0.7                         2.1                         0.0
+ 2035                17.0      17.0 computed     75.8      75.9       22.2                           132.8                            16.3                               5.9             0.7                         2.1                         0.0
+ 2036                17.0      17.0 computed     76.1      79.0       23.6                           138.7                            18.6                               6.8             0.7                         2.1                         0.0
+ 2037                17.0      17.0 computed     76.8      82.1       24.3                           144.8                            20.1                               7.3             0.7                         2.1                         0.0
+ 2038                17.0      17.0 computed     76.0      83.0       24.5                           146.4                            19.6                               7.2             0.7                         2.2                         0.0
+ 2039                17.0      17.0 computed     75.4      83.0       24.8                           146.8                            20.4                               7.4             0.7                         2.2                         0.0
+ 2040                17.0      17.0 computed     74.1      84.1       25.2                           149.0                            21.3                               7.8             0.8                         2.2                         0.0
+
+Saved to data/processed/forecast_lp/uncertainty/b-none_a0.75_2h_day/ (ignored by git)
+# exit code 0 after 753 s

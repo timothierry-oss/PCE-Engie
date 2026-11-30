@@ -1,0 +1,14 @@
+{
+  "variant": "b-estimated_a0.75_4h_month",
+  "factors": {
+    "embedded_storage": "estimated",
+    "damping": 0.75,
+    "duration_h": 4.0,
+    "horizon": "month"
+  },
+  "years": null,
+  "seconds": 737.9,
+  "finished": "2026-11-30T01:26:26",
+  "commit": "373fa4c",
+  "command": "/Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage estimated --damping 0.75 --duration 4 --horizon month --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty/b-estimated_a0.75_4h_month"
+}

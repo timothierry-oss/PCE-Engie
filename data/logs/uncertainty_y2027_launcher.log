@@ -1,0 +1,80 @@
+2 variants, 0 already done, 2 to run, 1 at a time -> data/processed/forecast_lp/uncertainty_y2027/
+  todo  b-none_a1_2h_month
+  todo  b-none_a1_2h_day
+[23:00:01] start b-none_a1_2h_month
+[23:00:55] done: b-none_a1_2h_month in 0.9 min
+[23:00:55] start b-none_a1_2h_day
+[23:01:35] done: b-none_a1_2h_day in 0.7 min
+
+Finished in 1.6 min: 2 done, 0 failed
+24 variants, 2 already done, 22 to run, 2 at a time -> data/processed/forecast_lp/uncertainty_y2027/
+  done  b-none_a1_2h_month
+  done  b-none_a1_2h_day
+  todo  b-none_a1_4h_month
+  todo  b-none_a1_4h_day
+  todo  b-none_a0.75_2h_month
+  todo  b-none_a0.75_2h_day
+  todo  b-none_a0.75_4h_month
+  todo  b-none_a0.75_4h_day
+  todo  b-none_a0.5_2h_month
+  todo  b-none_a0.5_2h_day
+  todo  b-none_a0.5_4h_month
+  todo  b-none_a0.5_4h_day
+  todo  b-estimated_a1_2h_month
+  todo  b-estimated_a1_2h_day
+  todo  b-estimated_a1_4h_month
+  todo  b-estimated_a1_4h_day
+  todo  b-estimated_a0.75_2h_month
+  todo  b-estimated_a0.75_2h_day
+  todo  b-estimated_a0.75_4h_month
+  todo  b-estimated_a0.75_4h_day
+  todo  b-estimated_a0.5_2h_month
+  todo  b-estimated_a0.5_2h_day
+  todo  b-estimated_a0.5_4h_month
+  todo  b-estimated_a0.5_4h_day
+[23:01:35] start b-none_a1_4h_month
+[23:01:35] start b-none_a1_4h_day
+[23:02:23] done: b-none_a1_4h_day in 0.8 min
+[23:02:23] start b-none_a0.75_2h_month
+[23:02:35] done: b-none_a1_4h_month in 1.0 min
+[23:02:35] start b-none_a0.75_2h_day
+[23:03:32] done: b-none_a0.75_2h_day in 1.0 min
+[23:03:32] start b-none_a0.75_4h_month
+[23:03:36] done: b-none_a0.75_2h_month in 1.2 min
+[23:03:36] start b-none_a0.75_4h_day
+[23:04:32] done: b-none_a0.75_4h_day in 0.9 min
+[23:04:32] start b-none_a0.5_2h_month
+[23:04:49] done: b-none_a0.75_4h_month in 1.3 min
+[23:04:49] start b-none_a0.5_2h_day
+[23:05:43] done: b-none_a0.5_2h_day in 0.9 min
+[23:05:43] start b-none_a0.5_4h_month
+[23:05:48] done: b-none_a0.5_2h_month in 1.3 min
+[23:05:48] start b-none_a0.5_4h_day
+[23:06:40] done: b-none_a0.5_4h_day in 0.9 min
+[23:06:40] start b-estimated_a1_2h_month
+[23:06:59] done: b-none_a0.5_4h_month in 1.3 min
+[23:06:59] start b-estimated_a1_2h_day
+[23:07:43] done: b-estimated_a1_2h_month in 1.0 min
+[23:07:43] start b-estimated_a1_4h_month
+[23:07:49] done: b-estimated_a1_2h_day in 0.8 min
+[23:07:49] start b-estimated_a1_4h_day
+[23:08:42] done: b-estimated_a1_4h_day in 0.9 min
+[23:08:42] start b-estimated_a0.75_2h_month
+[23:08:49] done: b-estimated_a1_4h_month in 1.1 min
+[23:08:49] start b-estimated_a0.75_2h_day
+[23:09:40] done: b-estimated_a0.75_2h_day in 0.8 min
+[23:09:40] start b-estimated_a0.75_4h_month
+[23:09:50] done: b-estimated_a0.75_2h_month in 1.1 min
+[23:09:50] start b-estimated_a0.75_4h_day
+[23:10:46] done: b-estimated_a0.75_4h_day in 0.9 min
+[23:10:46] start b-estimated_a0.5_2h_month
+[23:10:56] done: b-estimated_a0.75_4h_month in 1.3 min
+[23:10:56] start b-estimated_a0.5_2h_day
+[23:11:51] done: b-estimated_a0.5_2h_day in 0.9 min
+[23:11:51] start b-estimated_a0.5_4h_month
+[23:12:02] done: b-estimated_a0.5_2h_month in 1.3 min
+[23:12:02] start b-estimated_a0.5_4h_day
+[23:13:11] done: b-estimated_a0.5_4h_day in 1.1 min
+[23:13:22] done: b-estimated_a0.5_4h_month in 1.5 min
+
+Finished in 11.8 min: 22 done, 0 failed

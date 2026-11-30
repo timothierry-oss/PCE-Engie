@@ -1,0 +1,30 @@
+Computing daily spreads...
+Simulating the battery dispatch...
+
+Written /Users/paul.jhl/Projets/PCE-Engie/reports/exploratory_analysis.xlsx
+
+Year  Hours of data  Mean price (€/MWh)  Median (€/MWh)  Std. dev. (€/MWh)  Minimum (€/MWh)  Maximum (€/MWh)  Hours at price ≤ 0  % hours at price ≤ 0  Mean 2 h spread (€/MWh)  2 h battery revenue (€/MW/year)
+2021         8760.0               111.9            89.5               74.7              0.0            409.0                 0.0                   0.0                     47.4                          22570.6
+2022         8760.0               167.5           163.5               69.4              0.0            700.0                 3.0                   0.0                     89.1                          46484.4
+2023         8760.0                87.1            92.1               41.4              0.0            220.0               109.0                   0.0                     69.6                          42392.6
+2024         8784.0                63.0            64.8               45.9             -2.0            193.0               784.0                   0.1                     67.4                          43537.0
+2025         8760.0                67.7            72.9               44.0            -15.0            240.0               804.8                   0.1                     93.8                          63520.3
+2026         7896.0                89.3            82.5               78.5            -10.0            326.5              1074.5                   0.1                    134.7                          84368.9
+        3.04 real         2.42 user         0.16 sys
+           142868480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               14752  page reclaims
+                4047  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                 860  voluntary context switches
+                4130  involuntary context switches
+           175917598  instructions retired
+            93633335  cycles elapsed
+            11060480  peak memory footprint

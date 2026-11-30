@@ -1,0 +1,5 @@
+year,gw,step_gw_ref,step_gw_fine,revenue_equilibrium_keur_mw_year_ref,equilibrium_gap_keur_mw_year_ref,revenue_equilibrium_keur_mw_year_fine,equilibrium_gap_keur_mw_year_fine,revenue_change_keur_mw_year,revenue_change_pct
+2027,10.000,0.250,0.125,34.222,0.949,34.223,0.467,0.001,0.003
+2030,10.000,0.250,0.125,10.363,0.974,10.396,0.474,0.033,0.318
+2027,17.000,0.250,0.125,18.796,1.091,18.795,0.540,-0.001,-0.005
+2030,17.000,0.250,0.125,3.517,0.957,3.521,0.498,0.004,0.114

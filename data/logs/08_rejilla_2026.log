@@ -1,0 +1,34 @@
+Matplotlib is building the font cache; this may take a moment.
+Curvas preparadas: 30336 periodos, 6 s
+Simulacion: 68 tramos, 113 s
+  gw  revenue_eur_mw  revenue_eur_mw_day  mean_price  spread_2h  cycles_per_day  mean_y  median_y  share_y_defined
+ 0.0             NaN             264.206      87.733    133.885             NaN   1.000     1.000              NaN
+ 1.0       72921.349             232.234      87.218    121.622           1.000   1.148     1.000            0.957
+ 2.0       66399.197             211.462      86.904    113.400           1.000   1.314     1.000            0.957
+ 3.0       61542.943             195.997      86.711    107.048           1.000   1.499     1.000            0.957
+ 5.0       54821.804             174.592      86.405     97.948           1.000   1.821     1.000            0.957
+ 7.5       48373.169             154.055      86.087     89.305           1.000   2.170     1.000            0.957
+10.0       43146.321             137.409      85.828     82.470           0.999   2.994     1.000            0.957
+12.5       38200.429             121.657      85.585     75.869           0.992   5.298     1.000            0.957
+15.0       33835.677             107.757      85.407     70.073           0.970   7.803     0.981            0.957
+17.0       30697.278              97.762      85.221     65.616           0.950   8.426     0.965            0.957
+
+Panel: 273024 filas -> data/processed/panel_bess_20260101_20261112.parquet; resumen y figuras en reports/rejilla/
+      136.14 real       132.38 user         1.47 sys
+           834076672  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              169942  page reclaims
+                6058  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   1  messages sent
+                   1  messages received
+                   1  signals received
+                4858  voluntary context switches
+               42425  involuntary context switches
+           107057373  instructions retired
+            48440831  cycles elapsed
+            11060544  peak memory footprint

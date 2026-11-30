@@ -1,0 +1,157 @@
+claim,variant,embedded_storage,damping,duration_h,horizon,evaluable,holds,value,detail
+1,b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a1_2h_day,estimated,1.000,2.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a1_2h_month,estimated,1.000,2.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a1_4h_day,estimated,1.000,4.000,day,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-estimated_a1_4h_month,estimated,1.000,4.000,month,False,False,,not computed at 1 or 17 GW in every year of the window
+1,b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,61.783,
+1,b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,62.799,
+1,b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,88.643,
+1,b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,86.206,
+1,b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,75.593,
+1,b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,74.966,
+1,b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,96.799,
+1,b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,93.144,
+1,b-none_a1_2h_day,none,1.000,2.000,day,True,True,85.136,
+1,b-none_a1_2h_month,none,1.000,2.000,month,True,True,83.139,
+1,b-none_a1_4h_day,none,1.000,4.000,day,True,True,99.042,
+1,b-none_a1_4h_month,none,1.000,4.000,month,True,True,95.358,
+1b,b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,True,True,56.862,from 3 GW
+1b,b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,True,True,58.213,from 3 GW
+1b,b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,True,True,86.992,from 2 GW
+1b,b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,True,True,84.643,from 2 GW
+1b,b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,True,True,70.688,from 3 GW
+1b,b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,True,True,70.400,from 3 GW
+1b,b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,True,True,96.193,from 2 GW
+1b,b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,True,True,92.413,from 2 GW
+1b,b-estimated_a1_2h_day,estimated,1.000,2.000,day,True,True,81.001,from 3 GW
+1b,b-estimated_a1_2h_month,estimated,1.000,2.000,month,True,True,79.200,from 3 GW
+1b,b-estimated_a1_4h_day,estimated,1.000,4.000,day,True,True,98.837,from 2 GW
+1b,b-estimated_a1_4h_month,estimated,1.000,4.000,month,True,True,94.884,from 2 GW
+1b,b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,61.783,from 1 GW
+1b,b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,62.799,from 1 GW
+1b,b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,88.643,from 1 GW
+1b,b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,86.206,from 1 GW
+1b,b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,75.593,from 1 GW
+1b,b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,74.966,from 1 GW
+1b,b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,96.799,from 1 GW
+1b,b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,93.144,from 1 GW
+1b,b-none_a1_2h_day,none,1.000,2.000,day,True,True,85.136,from 1 GW
+1b,b-none_a1_2h_month,none,1.000,2.000,month,True,True,83.139,from 1 GW
+1b,b-none_a1_4h_day,none,1.000,4.000,day,True,True,99.042,from 1 GW
+1b,b-none_a1_4h_month,none,1.000,4.000,month,True,True,95.358,from 1 GW
+2,b-estimated_a0.5_day,estimated,0.500,,day,False,False,11.469,not computed at every GW needed (fleet already in the forecast)
+2,b-estimated_a0.5_month,estimated,0.500,,month,False,False,11.853,not computed at every GW needed (fleet already in the forecast)
+2,b-estimated_a0.75_day,estimated,0.750,,day,False,False,8.398,not computed at every GW needed (fleet already in the forecast)
+2,b-estimated_a0.75_month,estimated,0.750,,month,False,False,8.785,not computed at every GW needed (fleet already in the forecast)
+2,b-estimated_a1_day,estimated,1.000,,day,False,False,6.651,not computed at every GW needed (fleet already in the forecast)
+2,b-estimated_a1_month,estimated,1.000,,month,False,False,6.991,not computed at every GW needed (fleet already in the forecast)
+2,b-none_a0.5_day,none,0.500,,day,True,True,11.287,value = crossover GW (4 h - 2 h turns < 0)
+2,b-none_a0.5_month,none,0.500,,month,True,True,11.804,value = crossover GW (4 h - 2 h turns < 0)
+2,b-none_a0.75_day,none,0.750,,day,True,True,8.277,value = crossover GW (4 h - 2 h turns < 0)
+2,b-none_a0.75_month,none,0.750,,month,True,True,8.791,value = crossover GW (4 h - 2 h turns < 0)
+2,b-none_a1_day,none,1.000,,day,True,True,6.589,value = crossover GW (4 h - 2 h turns < 0)
+2,b-none_a1_month,none,1.000,,month,True,True,7.050,value = crossover GW (4 h - 2 h turns < 0)
+3,b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,True,True,12.803,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,True,True,12.706,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,True,True,6.556,"value = N GW, from B = 1.31 GW"
+3,b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,True,True,6.606,"value = N GW, from B = 1.31 GW"
+3,b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,True,True,8.871,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,True,True,8.726,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,True,True,4.877,"value = N GW, from B = 1.31 GW"
+3,b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,True,True,4.988,"value = N GW, from B = 1.31 GW"
+3,b-estimated_a1_2h_day,estimated,1.000,2.000,day,True,True,6.970,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a1_2h_month,estimated,1.000,2.000,month,True,True,6.803,"value = N GW, from B = 2.62 GW"
+3,b-estimated_a1_4h_day,estimated,1.000,4.000,day,True,True,3.715,"value = N GW, from B = 1.31 GW"
+3,b-estimated_a1_4h_month,estimated,1.000,4.000,month,True,True,3.756,"value = N GW, from B = 1.31 GW"
+3,b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,12.333,value = N GW
+3,b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,12.734,value = N GW
+3,b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,6.204,value = N GW
+3,b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,6.323,value = N GW
+3,b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,8.714,value = N GW
+3,b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,9.209,value = N GW
+3,b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,4.403,value = N GW
+3,b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,4.665,value = N GW
+3,b-none_a1_2h_day,none,1.000,2.000,day,True,True,6.780,value = N GW
+3,b-none_a1_2h_month,none,1.000,2.000,month,True,True,7.327,value = N GW
+3,b-none_a1_4h_day,none,1.000,4.000,day,True,True,3.505,value = N GW
+3,b-none_a1_4h_month,none,1.000,4.000,month,True,True,3.673,value = N GW
+4 (5 GW),b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,True,True,60.675,
+4 (5 GW),b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,True,True,65.240,
+4 (5 GW),b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,True,True,48.570,
+4 (5 GW),b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,True,True,51.384,
+4 (5 GW),b-estimated_a1_2h_day,estimated,1.000,2.000,day,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a1_2h_month,estimated,1.000,2.000,month,False,False,,a year is missing or not computed
+4 (5 GW),b-estimated_a1_4h_day,estimated,1.000,4.000,day,True,True,39.182,
+4 (5 GW),b-estimated_a1_4h_month,estimated,1.000,4.000,month,True,True,41.268,
+4 (5 GW),b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,50.104,
+4 (5 GW),b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,54.633,
+4 (5 GW),b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,96.526,
+4 (5 GW),b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,101.521,
+4 (5 GW),b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,49.700,
+4 (5 GW),b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,53.223,
+4 (5 GW),b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,90.309,
+4 (5 GW),b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,92.727,
+4 (5 GW),b-none_a1_2h_day,none,1.000,2.000,day,True,True,48.450,
+4 (5 GW),b-none_a1_2h_month,none,1.000,2.000,month,True,True,50.785,
+4 (5 GW),b-none_a1_4h_day,none,1.000,4.000,day,True,True,80.233,
+4 (5 GW),b-none_a1_4h_month,none,1.000,4.000,month,True,True,80.951,
+4 (10 GW),b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,True,True,30.011,
+4 (10 GW),b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,True,True,31.391,
+4 (10 GW),b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,True,True,57.904,
+4 (10 GW),b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,True,True,58.677,
+4 (10 GW),b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,True,True,25.459,
+4 (10 GW),b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,True,True,26.403,
+4 (10 GW),b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,True,True,40.252,
+4 (10 GW),b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,True,True,40.994,
+4 (10 GW),b-estimated_a1_2h_day,estimated,1.000,2.000,day,True,True,21.032,
+4 (10 GW),b-estimated_a1_2h_month,estimated,1.000,2.000,month,True,True,22.041,
+4 (10 GW),b-estimated_a1_4h_day,estimated,1.000,4.000,day,True,True,25.682,
+4 (10 GW),b-estimated_a1_4h_month,estimated,1.000,4.000,month,True,True,26.932,
+4 (10 GW),b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,49.175,
+4 (10 GW),b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,51.410,
+4 (10 GW),b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,75.865,
+4 (10 GW),b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,75.760,
+4 (10 GW),b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,45.026,
+4 (10 GW),b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,45.679,
+4 (10 GW),b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,51.465,
+4 (10 GW),b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,51.235,
+4 (10 GW),b-none_a1_2h_day,none,1.000,2.000,day,True,True,39.612,
+4 (10 GW),b-none_a1_2h_month,none,1.000,2.000,month,True,True,39.582,
+4 (10 GW),b-none_a1_4h_day,none,1.000,4.000,day,True,True,30.888,
+4 (10 GW),b-none_a1_4h_month,none,1.000,4.000,month,True,True,32.801,
+4 (17 GW),b-estimated_a0.5_2h_day,estimated,0.500,2.000,day,True,True,31.546,
+4 (17 GW),b-estimated_a0.5_2h_month,estimated,0.500,2.000,month,True,True,32.117,
+4 (17 GW),b-estimated_a0.5_4h_day,estimated,0.500,4.000,day,True,True,30.348,
+4 (17 GW),b-estimated_a0.5_4h_month,estimated,0.500,4.000,month,True,True,30.676,
+4 (17 GW),b-estimated_a0.75_2h_day,estimated,0.750,2.000,day,True,True,23.684,
+4 (17 GW),b-estimated_a0.75_2h_month,estimated,0.750,2.000,month,True,True,24.166,
+4 (17 GW),b-estimated_a0.75_4h_day,estimated,0.750,4.000,day,True,True,10.631,
+4 (17 GW),b-estimated_a0.75_4h_month,estimated,0.750,4.000,month,True,True,14.212,
+4 (17 GW),b-estimated_a1_2h_day,estimated,1.000,2.000,day,True,True,16.573,
+4 (17 GW),b-estimated_a1_2h_month,estimated,1.000,2.000,month,True,True,17.104,
+4 (17 GW),b-estimated_a1_4h_day,estimated,1.000,4.000,day,True,True,3.408,
+4 (17 GW),b-estimated_a1_4h_month,estimated,1.000,4.000,month,True,True,8.790,
+4 (17 GW),b-none_a0.5_2h_day,none,0.500,2.000,day,True,True,41.234,
+4 (17 GW),b-none_a0.5_2h_month,none,0.500,2.000,month,True,True,41.306,
+4 (17 GW),b-none_a0.5_4h_day,none,0.500,4.000,day,True,True,33.242,
+4 (17 GW),b-none_a0.5_4h_month,none,0.500,4.000,month,True,True,33.980,
+4 (17 GW),b-none_a0.75_2h_day,none,0.750,2.000,day,True,True,31.270,
+4 (17 GW),b-none_a0.75_2h_month,none,0.750,2.000,month,True,True,30.986,
+4 (17 GW),b-none_a0.75_4h_day,none,0.750,4.000,day,True,True,10.274,
+4 (17 GW),b-none_a0.75_4h_month,none,0.750,4.000,month,True,True,14.949,
+4 (17 GW),b-none_a1_2h_day,none,1.000,2.000,day,True,True,21.888,
+4 (17 GW),b-none_a1_2h_month,none,1.000,2.000,month,True,True,21.889,
+4 (17 GW),b-none_a1_4h_day,none,1.000,4.000,day,True,True,3.167,
+4 (17 GW),b-none_a1_4h_month,none,1.000,4.000,month,True,True,9.322,

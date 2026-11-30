@@ -1,0 +1,23 @@
+2025-10-01: 63633 escalones, 236 KB
+2025-10-02: 64642 escalones, 217 KB
+2025-10-03: 65665 escalones, 236 KB
+
+Terminado: 3 dias nuevos en /Users/paul.jhl/Projets/PCE-Engie/data/processed/curvas, 0 fallidos.
+        8.49 real         3.04 user         0.36 sys
+           804765696  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               88900  page reclaims
+                 444  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  13  messages sent
+                7522  messages received
+                   1  signals received
+                 638  voluntary context switches
+                1885  involuntary context switches
+           111053816  instructions retired
+            45135246  cycles elapsed
+            11044096  peak memory footprint

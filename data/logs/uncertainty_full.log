@@ -1,0 +1,160 @@
+# started 2026-11-29 23:25:59
+uv run python scripts/run_uncertainty.py --jobs 2
+24 variants, 0 already done, 24 to run, 2 at a time -> data/processed/forecast_lp/uncertainty/
+  todo  b-none_a1_2h_month
+  todo  b-none_a1_2h_day
+  todo  b-none_a1_4h_month
+  todo  b-none_a1_4h_day
+  todo  b-none_a0.75_2h_month
+  todo  b-none_a0.75_2h_day
+  todo  b-none_a0.75_4h_month
+  todo  b-none_a0.75_4h_day
+  todo  b-none_a0.5_2h_month
+  todo  b-none_a0.5_2h_day
+  todo  b-none_a0.5_4h_month
+  todo  b-none_a0.5_4h_day
+  todo  b-estimated_a1_2h_month
+  todo  b-estimated_a1_2h_day
+  todo  b-estimated_a1_4h_month
+  todo  b-estimated_a1_4h_day
+  todo  b-estimated_a0.75_2h_month
+  todo  b-estimated_a0.75_2h_day
+  todo  b-estimated_a0.75_4h_month
+  todo  b-estimated_a0.75_4h_day
+  todo  b-estimated_a0.5_2h_month
+  todo  b-estimated_a0.5_2h_day
+  todo  b-estimated_a0.5_4h_month
+  todo  b-estimated_a0.5_4h_day
+[23:26:00] start b-none_a1_2h_month
+[23:26:00] start b-none_a1_2h_day
+[23:35:06] done: b-none_a1_2h_day in 9.1 min
+[23:35:06] start b-none_a1_4h_month
+[23:39:03] done: b-none_a1_2h_month in 13.0 min
+[23:39:03] start b-none_a1_4h_day
+[23:51:27] done: b-none_a1_4h_month in 16.3 min
+[23:51:27] start b-none_a0.75_2h_month
+[23:51:48] done: b-none_a1_4h_day in 12.8 min
+[23:51:48] start b-none_a0.75_2h_day
+[00:04:21] done: b-none_a0.75_2h_day in 12.5 min
+[00:04:21] start b-none_a0.75_4h_month
+[00:10:45] done: b-none_a0.75_2h_month in 19.3 min
+[00:10:45] start b-none_a0.75_4h_day
+[00:20:55] done: b-none_a0.75_4h_day in 10.2 min
+[00:20:55] start b-none_a0.5_2h_month
+[00:21:23] done: b-none_a0.75_4h_month in 17.0 min
+[00:21:23] start b-none_a0.5_2h_day
+[00:31:15] done: b-none_a0.5_2h_day in 9.9 min
+[00:31:15] start b-none_a0.5_4h_month
+[00:38:00] done: b-none_a0.5_2h_month in 17.1 min
+[00:38:00] start b-none_a0.5_4h_day
+[00:48:16] done: b-none_a0.5_4h_day in 10.3 min
+[00:48:16] start b-estimated_a1_2h_month
+[00:48:55] done: b-none_a0.5_4h_month in 17.7 min
+[00:48:55] start b-estimated_a1_2h_day
+[00:55:54] done: b-estimated_a1_2h_day in 7.0 min
+[00:55:54] start b-estimated_a1_4h_month
+[00:57:04] done: b-estimated_a1_2h_month in 8.8 min
+[00:57:04] start b-estimated_a1_4h_day
+[01:05:20] done: b-estimated_a1_4h_day in 8.3 min
+[01:05:20] start b-estimated_a0.75_2h_month
+[01:06:58] done: b-estimated_a1_4h_month in 11.1 min
+[01:06:58] start b-estimated_a0.75_2h_day
+[01:14:08] done: b-estimated_a0.75_2h_day in 7.2 min
+[01:14:08] start b-estimated_a0.75_4h_month
+[01:14:54] done: b-estimated_a0.75_2h_month in 9.6 min
+[01:14:54] start b-estimated_a0.75_4h_day
+[01:23:13] done: b-estimated_a0.75_4h_day in 8.3 min
+[01:23:13] start b-estimated_a0.5_2h_month
+[01:26:26] done: b-estimated_a0.75_4h_month in 12.3 min
+[01:26:26] start b-estimated_a0.5_2h_day
+[01:32:37] done: b-estimated_a0.5_2h_month in 9.4 min
+[01:32:37] start b-estimated_a0.5_4h_month
+[01:33:08] done: b-estimated_a0.5_2h_day in 6.7 min
+[01:33:08] start b-estimated_a0.5_4h_day
+[01:41:25] done: b-estimated_a0.5_4h_day in 8.3 min
+[01:44:35] done: b-estimated_a0.5_4h_month in 12.0 min
+
+Finished in 138.6 min: 24 done, 0 failed
+uv run python scripts/15_profitability.py --uncertainty
+
+2 h, central variant:
+
+Maximum supportable cost of 1 MW, k€/MW at commissioning, rate 7% (calculation assumption):
+install_year          2027   2028   2030   2032   2035
+lifetime_years gw                                     
+10             1.0   326.0  299.0  290.0  277.0  212.0
+               5.0   186.0  161.0  150.0  144.0  113.0
+               10.0  104.0   84.0   76.0   74.0   61.0
+               17.0   45.0   32.0   28.0   28.0   23.0
+15             1.0   406.0  361.0  312.0  277.0  212.0
+               5.0   228.0  194.0  162.0  144.0  113.0
+               10.0  127.0  102.0   82.0   74.0   61.0
+               17.0   54.0   39.0   31.0   28.0   23.0
+Years of life covered by the forecast:
+install_year    2027  2028  2030  2032  2035
+lifetime_years                              
+10                10    10    10     9     6
+15                14    13    11     9     6
+
+4 h, central variant:
+
+Maximum supportable cost of 1 MW, k€/MW at commissioning, rate 7% (calculation assumption):
+install_year          2027   2028   2030   2032   2035
+lifetime_years gw                                     
+10             1.0   537.0  487.0  465.0  443.0  342.0
+               5.0   217.0  175.0  158.0  155.0  127.0
+               10.0   64.0   43.0   38.0   38.0   32.0
+               17.0   21.0   15.0   14.0   13.0   10.0
+15             1.0   665.0  586.0  501.0  443.0  342.0
+               5.0   264.0  212.0  172.0  155.0  127.0
+               10.0   76.0   52.0   41.0   38.0   32.0
+               17.0   25.0   18.0   15.0   13.0   10.0
+Years of life covered by the forecast:
+install_year    2027  2028  2030  2032  2035
+lifetime_years                              
+10                10    10    10     9     6
+15                14    13    11     9     6
+
+24 variants. Saved to data/processed/profitability/uncertainty/ (ignored by git)
+uv run python scripts/16_uncertainty.py
+24 of 24 variants found in data/processed/forecast_lp/uncertainty; years 2027-2040; window 2027-2030
+Trajectory 'pniec' not drawn: a trajectory needs at least two years with a value (the others may be null)
+Route A revenue: 504 monthly LPs ...
+
+Candidate conclusions:
+    claim  variants  true  evaluable  value_min  value_max                             status
+        1        24    12         12       61.8       99.0        depends on embedded_storage
+       1b        24    24         24       56.9       99.0                             robust
+        2        12     6          6        6.6       11.8        depends on embedded_storage
+        3        24    24         24        3.5       12.8                             robust
+ 4 (5 GW)        24    18         18       39.2      101.5 depends on mainly embedded_storage
+4 (10 GW)        24    24         24       21.0       75.9                             robust
+4 (17 GW)        24    24         24        3.2       41.3                             robust
+
+Precision check (tranches twice finer):
+ year   gw  step_gw_ref  step_gw_fine  revenue_equilibrium_keur_mw_year_ref  equilibrium_gap_keur_mw_year_ref  revenue_equilibrium_keur_mw_year_fine  equilibrium_gap_keur_mw_year_fine  revenue_change_keur_mw_year  revenue_change_pct
+ 2027 10.0         0.25          0.12                                 34.22                              0.95                                  34.22                               0.47                         0.00                0.00
+ 2030 10.0         0.25          0.12                                 10.36                              0.97                                  10.40                               0.47                         0.03                0.32
+ 2027 17.0         0.25          0.12                                 18.80                              1.09                                  18.80                               0.54                        -0.00               -0.01
+ 2030 17.0         0.25          0.12                                  3.52                              0.96                                   3.52                               0.50                         0.00                0.11
+
+Saved to data/processed/uncertainty/ (ignored by git)
+     8325.38 real     22216.79 user      7195.56 sys
+           602013696  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             4007673  page reclaims
+               57680  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   3  messages sent
+                   3  messages received
+                   6  signals received
+               68764  voluntary context switches
+           654739819  involuntary context switches
+           144695812  instructions retired
+            82862356  cycles elapsed
+             1278464  peak memory footprint
+# exit 0 at 01:44:45

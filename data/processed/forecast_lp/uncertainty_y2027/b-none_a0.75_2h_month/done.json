@@ -1,0 +1,16 @@
+{
+  "variant": "b-none_a0.75_2h_month",
+  "factors": {
+    "embedded_storage": "none",
+    "damping": 0.75,
+    "duration_h": 2.0,
+    "horizon": "month"
+  },
+  "years": [
+    2027
+  ],
+  "seconds": 73.6,
+  "finished": "2026-11-29T23:03:36",
+  "commit": "8a48162",
+  "command": "/Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage none --damping 0.75 --duration 2 --horizon month --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty_y2027/b-none_a0.75_2h_month --years 2027"
+}

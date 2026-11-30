@@ -1,0 +1,25 @@
+# 2026-11-29 23:00:01  /Users/paul.jhl/.venvs/pce68/bin/python /Users/paul.jhl/Projets/PCE-Engie/scripts/14_lp_forecast.py --embedded-storage none --damping 1 --duration 2 --horizon month --out /Users/paul.jhl/Projets/PCE-Engie/data/processed/forecast_lp/uncertainty_y2027/b-none_a1_2h_month --years 2027
+Variant b-none_a1_2h_month. Fixed assumptions: gas 46.0 €/MWh, CO2 74.9 €/t, pumping consumption -389 MW
+  repaired value: row 51, EXPORT_ES: '-4011,2vsc' -> -4011.2
+Forecast: 8,760 hours, 12 months, fleets ['1', '2', '3', '5', '7.5', '10', '12.5', '15', '17'], tranches of 250 MW
+  12/12 months, 41 s
+
+Monthly equilibrium gap: median / max (%) and mean (€/MW/day), per fleet
+       gap_pct_median  gap_pct_max  gap_eur_mw_day
+fleet                                             
+1                0.66         1.09            1.32
+2                0.98         1.32            1.68
+3                1.21         1.77            1.85
+5                1.58         2.46            2.29
+7.5              2.00         3.32            2.36
+10               2.69         4.20            2.60
+12.5             3.47         5.81            2.70
+15               4.53         6.72            2.85
+17               5.76         9.66            2.99
+
+17:
+ year  installed_gw_total  added_gw   status  price_E  spread_E  spread_lp  revenue_price_taker_eur_mw_day  revenue_equilibrium_eur_mw_day  revenue_equilibrium_keur_mw_year  cycles_per_day  equilibrium_gap_eur_mw_day  all_in_range_excl_ccgt_pct
+ 2027                17.0      17.0 computed     86.1     116.6       44.6                           224.7                            51.5                              18.8             0.8                         3.0                        82.8
+
+Saved to data/processed/forecast_lp/uncertainty_y2027/b-none_a1_2h_month/ (ignored by git)
+# exit code 0 after 53 s

@@ -1,0 +1,34 @@
+demand               1293: Demanda real Peninsular | 39172/39172 quarter-hours with data
+wind                  551: Generación T.Real eólica | 39172/39172 quarter-hours with data
+solar_pv             1295: Generación T.Real Solar fotovoltaica | 39172/39172 quarter-hours with data
+solar_thermal        1294: Generación T.Real Solar térmica | 39172/39172 quarter-hours with data
+hydro                 546: Generación T.Real hidráulica | 39172/39172 quarter-hours with data
+hydro_gen            2080: Generación T.Real generación hidráulica | 39172/39172 quarter-hours with data
+pumped_generation    2079: Generación T.Real turbinación bombeo | 39172/39172 quarter-hours with data
+pumped_consumption   2078: Generación T.Real consumo bombeo | 39172/39172 quarter-hours with data
+nuclear               549: Generación T.Real nuclear | 39172/39172 quarter-hours with data
+combined_cycle       2041: Generación T.Real ciclo combinado nacional | 39131/39172 quarter-hours with data
+coal                  547: Generación T.Real carbón | 39172/39172 quarter-hours with data
+cogeneration         1297: Cogeneración (Península) | 39172/39172 quarter-hours with data
+net_imports           553: Generación T.Real intercambios | 39172/39172 quarter-hours with data
+spot_price            600: Precio mercado SPOT Diario | 39172/39172 quarter-hours with data
+
+39172 quarter-hours, 14 indicators -> data/processed/fundamentals.parquet
+      689.25 real         8.19 user         0.86 sys
+           212746240  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              125825  page reclaims
+                 673  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                 292  messages sent
+               18676  messages received
+                   1  signals received
+                 810  voluntary context switches
+                5477  involuntary context switches
+           125327430  instructions retired
+            56729308  cycles elapsed
+            11076928  peak memory footprint

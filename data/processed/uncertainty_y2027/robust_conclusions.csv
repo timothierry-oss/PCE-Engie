@@ -1,0 +1,8 @@
+claim,text,variants,true,evaluable,value_min,value_max,status,note
+1,Revenue per MW at 17 GW is at least 50% below its value at 1 GW (mean 2027-2027),24,24,24,51.52,97.57,robust,"Thresholds are choices of wording (config uncertainty.claims), not results."
+1b,Revenue per MW at 17 GW is at least 50% below its value at the smallest fleet computed in every year (mean 2027-2027),24,24,24,51.52,97.57,robust,"Thresholds are choices of wording (config uncertainty.claims), not results."
+2,"The 4 h battery earns more per MW than the 2 h at 1, 5 GW and less at 17 GW (mean 2027-2027); value = crossover GW",12,12,12,8.23,14.47,robust,"Thresholds are choices of wording (config uncertainty.claims), not results."
+3,The fleet's marginal revenue turns negative within the grid in 2030; value = GW beyond which it is negative,0,0,0,,,not evaluable,"Thresholds are choices of wording (config uncertainty.claims), not results."
+4 (5 GW),"A MW installed in 2027 earns more over 2027-2030 than one installed in 2030 over 2030-2033, at a constant 5 GW (undiscounted); value = difference in k€/MW",24,0,0,,,not evaluable,"Thresholds are choices of wording (config uncertainty.claims), not results."
+4 (10 GW),"A MW installed in 2027 earns more over 2027-2030 than one installed in 2030 over 2030-2033, at a constant 10 GW (undiscounted); value = difference in k€/MW",24,0,0,,,not evaluable,"Thresholds are choices of wording (config uncertainty.claims), not results."
+4 (17 GW),"A MW installed in 2027 earns more over 2027-2030 than one installed in 2030 over 2030-2033, at a constant 17 GW (undiscounted); value = difference in k€/MW",24,0,0,,,not evaluable,"Thresholds are choices of wording (config uncertainty.claims), not results."
