@@ -26,8 +26,9 @@ present value, at the start of the commissioning year, of the revenues of 1 MW i
 cost (capex + present value of the fixed costs) it can bear and still break even. ENGIE only has to compare it
 with its own costs (`pv_cost` puts a published capex + fixed O&M on the same footing). Discount rate,
 lifetime and degradation come from config economics.calculation_grid: CALCULATION ASSUMPTIONS, not data.
-Revenues stop at the end of the forecast (2040): the years of life actually covered are returned. Years whose
-revenue is not computed (NaN, e.g. a fleet already in the forecast that year) are not counted either.
+Revenues stop at the end of the forecast (2040): the years of life actually covered are returned. If a year
+of life inside the forecast has no computed revenue (NaN, e.g. a fleet already in the forecast that year), the
+cost is NaN: counting only the other years would compare lives of different lengths across variants.
 
 With batteries already in the forecast (B GW), the marginal revenue starts at B, not at 0: at B GW the
 forecast price is the equilibrium price and a MW earns the price-taker revenue on it (`marginal_revenue` base
@@ -143,9 +144,15 @@ def max_supportable_cost(install_year: int, revenue_keur_mw_year: dict, rate: fl
                          ) -> tuple[float, int]:
     """Largest total cost (k€/MW at the start of `install_year`) that 1 MW commissioned then can bear.
 
-    = present value of its revenues over its life (see the header). Years without a finite revenue are skipped
-    (truncated). Returns (k€/MW, years of life counted); (NaN, 0) if no year of its life has a revenue.
+    = present value of its revenues over its life (see the header). Years after the last one given are dropped
+    (truncated). Returns (k€/MW, years of life counted); (NaN, 0) if no year of its life has a revenue, or if
+    a year of its life is given without a finite revenue (None or NaN: not computed, e.g. a fleet already in
+    the forecast that year): summing only the other years would understate it.
     """
+    years = range(int(install_year), int(install_year) + int(lifetime))
+    if any(y in revenue_keur_mw_year and (revenue_keur_mw_year[y] is None
+                                          or not np.isfinite(revenue_keur_mw_year[y])) for y in years):
+        return float("nan"), 0
     rev = {int(y): float(v) for y, v in revenue_keur_mw_year.items() if v is not None and np.isfinite(v)}
     if not rev:
         return float("nan"), 0

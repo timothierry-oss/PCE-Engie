@@ -20,7 +20,7 @@
 - Taux (5, 7 et 9 % réels), durées de vie (10 et 15 ans) et dégradation (0, donc un plafond) : `economics.calculation_grid`. Ce sont des **hypothèses de calcul, pas des données** (grille validée par Paul le 29/11/2026). Les clés de coûts restent à `null`.
 - Les revenus s'arrêtent en 2040 : la colonne `years_covered` dit combien d'années de vie sont réellement couvertes, et la figure l'écrit (« 6/15 y »).
 - Les coûts publiés de la revue de littérature se mettent dans `economics.published_costs` (source, url, année, durée, capex, coût fixe). Le script les trace alors en bandes horizontales, en citant la source. La bande va du taux le plus haut au plus bas de la grille.
-- `--uncertainty` : le même calcul pour les 24 variantes de la grille d'incertitudes, dans `data/processed/profitability/uncertainty/` (voir la fiche [16](16_uncertainty.md)).
+- `--uncertainty` : le même calcul pour les 24 variantes de la grille d'incertitudes, dans `data/processed/profitability/uncertainty/` (voir la fiche [16](16_uncertainty.md)). La bande du graphique couvre les variantes au taux central ; une variante dont le parc est déjà dans la prévision une année de la vie de la batterie (B estimé) est écartée, car son coût n'est pas défini (le compter sur les seules autres années comparerait des durées de vie différentes).
 
 **Hypothèses.**
 - La VAN est **tronquée à 2040** et signalée comme telle, sauf si un revenu après la prévision est fourni.

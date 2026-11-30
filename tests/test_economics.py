@@ -99,9 +99,15 @@ def test_max_supportable_cost_is_the_present_value_of_the_revenues():
     # 10 %, 2 years, revenues at the end of each year
     v, n = max_supportable_cost(2027, rev, 0.1, 2)
     assert v == pytest.approx(100 / 1.1 + 100 / 1.1 ** 2) and n == 2
-    # a year not computed (NaN) is not counted; degradation lowers later years
-    v, n = max_supportable_cost(2027, {**rev, 2028: float("nan")}, 0.0, 3, degradation=0.5)
-    assert n == 2 and v == pytest.approx(100 + 100 * 0.25)
+    # degradation lowers later years
+    v, n = max_supportable_cost(2027, rev, 0.0, 3, degradation=0.5)
+    assert n == 3 and v == pytest.approx(100 + 50 + 25)
+    # a year of life not computed (NaN: fleet already in the forecast) makes it undefined, not shorter;
+    # a NaN outside the life does not matter
+    assert max_supportable_cost(2027, {**rev, 2028: float("nan")}, 0.0, 3)[1] == 0
+    assert np.isnan(max_supportable_cost(2027, {**rev, 2028: float("nan")}, 0.0, 3)[0])
+    assert np.isnan(max_supportable_cost(2027, {**rev, 2029: None}, 0.0, 3)[0])
+    assert max_supportable_cost(2027, {**rev, 2035: float("nan")}, 0.0, 3) == (pytest.approx(300.0), 3)
     assert np.isnan(max_supportable_cost(2027, {2027: float("nan")}, 0.0, 3)[0])
     # commissioned after the last year computed: nothing covered, NaN rather than 0
     assert max_supportable_cost(2030, {2027: 100.0}, 0.0, 3)[1] == 0

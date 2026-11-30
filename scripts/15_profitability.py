@@ -348,9 +348,11 @@ def supportable_figure(sup: pd.DataFrame, central: pd.Series | None, bands: list
     axes[0][0].set_ylim(bottom=0)  # once every panel is drawn (shared axis)
     axes[0][0].set_ylabel("Maximum total cost, k€/MW (= €/kW) at commissioning", fontsize=9, color=INK_2)
     axes[0][0].legend(frameon=False, fontsize=8, loc="upper right")
-    band = "range of discount rates" if central is None else "min-max over the variants"
+    band = (f"range of discount rates ({', '.join(f'{r:.0%}' for r in rates)})" if central is None else
+            f"min-max over the variants at {mid:.0%}, leaving out a variant whose fleet is already in the "
+            "forecast in a year of life")
     note = (f"Line: discount rate {mid:.0%} (real){'' if central is None else ', central variant'}; band: "
-            f"{band} ({', '.join(f'{r:.0%}' for r in rates)}). Degradation {degradation:g}/year. CALCULATION "
+            f"{band}. Degradation {degradation:g}/year. CALCULATION "
             "ASSUMPTIONS, not data. 'n/L y': years of life covered by the forecast (revenues stop at its "
             "end).")
     note += (" Grey bands: published costs (capex + discounted fixed O&M)." if bands else
