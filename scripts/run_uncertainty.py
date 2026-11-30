@@ -2,7 +2,7 @@
 
     uv run python scripts/run_uncertainty.py --years 2027        # quick test, all variants on 2027 only
     uv run python scripts/run_uncertainty.py                     # the full grid (~3.5 h, see fiches/16)
-    uv run python scripts/run_uncertainty.py --jobs 2            # two variants at a time
+    uv run python scripts/run_uncertainty.py --jobs 2            # two at a time (2 h 19 min, 30/11/2026)
     uv run python scripts/run_uncertainty.py --dry-run           # what would run, and what is already done
     uv run python scripts/run_uncertainty.py --only b-none_a1_2h_month b-estimated_a1_2h_month
 

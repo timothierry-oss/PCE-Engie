@@ -95,7 +95,7 @@ Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `m
 | Reference (stage 3) | `14_lp_forecast.py [--scenario grid\|<trajectory>] [--duration 4] [--damping 0.5 --gw 5 10 17]` | 10 min for the 9-GW grid |
 | Sensitivities (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Profitability | `15_profitability.py [--duration 4]` | seconds |
-| Uncertainties (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | about 3.5 to 4 h, or 2.5 h with `--jobs 2` (estimate); `--years 2027` test: 13 min |
+| Uncertainties (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | 2 h 19 min with `--jobs 2` (measured on 30/11/2026); about 3.5 h without (estimate); `--years 2027` test: 13 min |
 | Precision (`make precision`) | `14_lp_forecast.py --years 2027 2030 --step-gw 0.125` | about 5 min |
 
 ## Where the outputs are

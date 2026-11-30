@@ -36,7 +36,7 @@ C'est une **borne haute supposée** : le déficit peut aussi venir d'une product
 - `summary.md` : une demi-page en français pour l'équipe.
 
 **Règles de lecture.**
-- Une conclusion est **robuste** seulement si elle est vraie, et calculable, dans toutes les variantes. Sinon, elle « dépend de » le facteur qui sépare les variantes où elle est vraie des autres.
+- Une conclusion est **robuste** seulement si elle est vraie, et calculable, dans toutes les variantes. Sinon, elle « dépend de » le facteur qui sépare les variantes où elle est vraie des autres. Quand elle est vraie partout où elle est évaluable mais ne l'est pas partout (typiquement un parc X ≤ B(t), déjà dans la prévision avec B estimé), le statut le dit : « vraie partout où elle est évaluable, non évaluable dans k ». Le facteur la rend alors non calculable, pas fausse.
 - Les seuils (50 %, 1 et 5 GW, 2030, etc.) sont des **choix de formulation** (`uncertainty.claims`), pas des résultats.
 - Les années où moins de 50 % des heures sont dans le domaine d'apprentissage sont hachurées « extrapolation » (`uncertainty.coverage_threshold_pct`).
 - Le revenu de la route A est celui d'1 MW qui prend le prix de l'émulateur comme donné : c'est une hypothèse du script 16.
@@ -54,7 +54,7 @@ Pour une nuit : Mac branché, capot ouvert (fermer le capot met le Mac en veille
 
 **Durée** (mesurée le 29/11/2026 sur le MacBook M1 de 8 Go, sauf mention contraire) :
 - test `--years 2027` des 24 variantes : 13 min (22 variantes deux par deux) ;
-- grille complète : **environ 3,5 à 4 h** une variante à la fois, **environ 2,5 h avec `--jobs 2`**. C'est une estimation, extrapolée des calculs complets du 27/11 et du test de 2027 ; `--jobs 2` fait tourner deux variantes à la fois, chacune environ 1,3 fois plus lentement ;
+- grille complète avec `--jobs 2` : **2 h 19 min** (nuit du 29 au 30/11/2026, 24/24 réussies), dont 15 et 16 en quelques secondes. Une variante dure de 7 à 19 min quand deux tournent à la fois : LP au mois plus long que LP au jour, B estimé plus court (moins de MW ajoutés). Une variante à la fois : environ 3,5 h (estimation, non mesurée) ;
 - `make precision` : environ 5 min ;
 - `15_profitability.py --uncertainty` : quelques secondes ; `16_uncertainty.py` : 10 s, dont les 504 LP de la route A.
 

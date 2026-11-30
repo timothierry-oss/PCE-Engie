@@ -365,7 +365,12 @@ def evaluate_claims(df: pd.DataFrame, claims: dict, window) -> tuple[pd.DataFram
 
 
 def claim_status(g: pd.DataFrame) -> str:
-    """robust (true and evaluable in every variant), not evaluable, false where evaluable, or depends on."""
+    """robust (true and evaluable in every variant), not evaluable, false where evaluable, or depends on.
+
+    Only 24/24 is robust. When the claim is true wherever it can be evaluated but some variants cannot
+    evaluate it (typically a fleet that is already in the forecast with B estimated), it still "depends on"
+    the factor that makes it unevaluable, and the status says so: that factor does not make it false.
+    """
     n = len(g)
     n_eval = int(g["evaluable"].sum()) if n else 0
     n_true = int(g["holds"].sum()) if n else 0
@@ -376,4 +381,7 @@ def claim_status(g: pd.DataFrame) -> str:
     if n_true == 0:
         missing = f" (not evaluable in {n - n_eval})" if n_eval < n else ""
         return "false in every evaluable variant" + missing
+    if n_true == n_eval:
+        return (f"depends on {responsible_factor(g)}: true in every evaluable variant, "
+                f"not evaluable in {n - n_eval}")
     return f"depends on {responsible_factor(g)}"

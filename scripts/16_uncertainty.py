@@ -237,7 +237,11 @@ def tornado_figure(points: list[dict], central: dict, duration: float, thr: floa
         ax.set_yticks(ys, [FACTOR_LABELS[f] for f in t["factor"]])
         ax.set_ylim(-0.7, len(t) - 0.2)
         ax.set_xlabel("Revenue per MW (k€/MW/year); vertical line = central case", fontsize=9, color=INK_2)
-        ax.set_title(f"{title}: central {p['centre']:.1f} k€/MW/year", loc="left", fontsize=10, color=INK)
+        extrapolated = np.isfinite(p["coverage"]) and p["coverage"] < thr
+        note = (f"\nextrapolation year (hatched): coverage {p['coverage']:.0f}% < {thr:g}%"
+                if extrapolated else "")
+        ax.set_title(f"{title}: central {p['centre']:.1f} k€/MW/year{note}", loc="left", fontsize=10,
+                     color=INK)
         lo, hi = t["low"].min(), t["high"].max()
         pad = 0.15 * (hi - lo) if hi > lo else 1.0
         ax.set_xlim(lo - pad, hi + pad)
@@ -245,11 +249,9 @@ def tornado_figure(points: list[dict], central: dict, duration: float, thr: floa
         ax.set_axisbelow(True)
         ax.grid(axis="x", color="#e6e5e0", linewidth=0.8)
         ax.grid(axis="y", visible=False)
-        if np.isfinite(p["coverage"]) and p["coverage"] < thr:
+        if extrapolated:
             ax.add_patch(plt.Rectangle((0, 0), 1, 1, transform=ax.transAxes, facecolor="none", hatch="///",
                                        edgecolor=GREY, alpha=0.3, linewidth=0, zorder=0))
-            ax.text(1.0, 1.0, f"extrapolation: coverage {p['coverage']:.0f}% < {thr:g}%",
-                    transform=ax.transAxes, ha="right", va="bottom", fontsize=8, color=INK_2)
     fig.suptitle("What moves the revenue per MW: each factor alone, the others at the central case "
                  "(no batteries in the forecast, α = 1, monthly LP)", x=0.01, ha="left", fontsize=11,
                  color=INK)
@@ -575,6 +577,8 @@ def summary_md(df, fan, points, claims, model, precision, coverage, extrapolatio
             status = status.replace(f, FACTOR_FR[f])
         status = status.replace("depends on mainly", "dépend surtout de").replace("depends on", "dépend de")
         status = (status.replace("false in every evaluable variant", "fausse partout où elle est évaluable")
+                  .replace("true in every evaluable variant", "vraie partout où elle est évaluable")
+                  .replace(": ", " : ")
                   .replace("not evaluable in", "non évaluable dans").replace("not evaluable", "non évaluable")
                   .replace("no single factor", "aucun facteur seul"))
         lines.append(f"- {claim_fr(r['claim'], u['claims'], window)} : vraie dans "

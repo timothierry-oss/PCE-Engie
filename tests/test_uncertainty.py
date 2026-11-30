@@ -135,9 +135,10 @@ def test_claims_robust_or_depending_on_a_factor():
     s = summary.set_index("claim")
     # 1 GW is not computed with B estimated: not evaluable there, so it depends on that factor
     assert s.loc["1", "true"] == 12 and s.loc["1", "evaluable"] == 12
-    assert s.loc["1", "status"] == "depends on embedded_storage"
+    unevaluable = "depends on embedded_storage: true in every evaluable variant, not evaluable in {}"
+    assert s.loc["1", "status"] == unevaluable.format(12)
     assert s.loc["1b", "status"] == "robust" and s.loc["1b", "variants"] == 24
-    assert s.loc["2", "variants"] == 12 and s.loc["2", "status"] == "depends on embedded_storage"
+    assert s.loc["2", "variants"] == 12 and s.loc["2", "status"] == unevaluable.format(6)
     assert s.loc["2", "value_min"] == pytest.approx(10.0) and s.loc["2", "value_max"] == pytest.approx(10.0)
     # marginal revenue 94 - 5 (X1 + X2): crosses 0 between the 5-10 and 10-17 GW segments
     assert s.loc["3", "status"] == "robust" and 7.5 < s.loc["3", "value_min"] < 12
@@ -152,6 +153,15 @@ def test_claim_status_when_nothing_or_nothing_true_can_be_evaluated():
     assert claim_status(g) == "not evaluable"
     g["evaluable"] = [True, False]
     assert claim_status(g) == "false in every evaluable variant (not evaluable in 1)"
+    # true wherever evaluable, unevaluable elsewhere: not robust, and the status says the factor does not
+    # make it false; when it is false somewhere, plain "depends on"
+    g = pd.DataFrame({"evaluable": [True, True, False, False], "holds": [True, True, False, False],
+                      "horizon": ["month", "day", "month", "day"],
+                      "embedded_storage": ["none", "none", "estimated", "estimated"]})
+    assert claim_status(g) == ("depends on embedded_storage: true in every evaluable variant, "
+                               "not evaluable in 2")
+    g["evaluable"] = True
+    assert claim_status(g) == "depends on embedded_storage"
     # a missing year: the claim is listed as not evaluable instead of disappearing
     claims = {"drop_pct": 50, "drop_from_gw": 1, "drop_to_gw": 17, "duration_small_gw": [1, 5],
               "duration_large_gw": 17, "marginal_year": 2040, "install_years": [2027, 2030],

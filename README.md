@@ -102,7 +102,7 @@ Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`
 | Référence (étape 3) | `14_lp_forecast.py [--scenario grid\|<trajectoire>] [--duration 4] [--damping 0.5 --gw 5 10 17] [--case …]` | 10 min pour la grille de 9 GW en 2 h, 11 min en 4 h |
 | Sensibilités (`make sensitivity`) | `13_price_response.py --train … --test …` (×2), `14_lp_forecast.py --response …` (×2), `14_lp_forecast.py --horizon day [--duration 4]` | 2 + 10 + 15 min |
 | Rentabilité | `15_profitability.py [--duration 4]` | quelques secondes |
-| Incertitudes (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | environ 3,5 à 4 h, ou 2,5 h avec `--jobs 2` (estimation) ; test `--years 2027` : 13 min |
+| Incertitudes (`make uncertainty`) | `run_uncertainty.py [--jobs 2]`, `15_profitability.py --uncertainty`, `16_uncertainty.py` | 2 h 19 min avec `--jobs 2` (mesuré le 30/11/2026) ; environ 3,5 h sans (estimation) ; test `--years 2027` : 13 min |
 | Précision (`make precision`) | `14_lp_forecast.py --years 2027 2030 --step-gw 0.125` | environ 5 min |
 
 Le script 14 accepte trois options :

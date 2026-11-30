@@ -55,9 +55,9 @@ profitability:
 	$(RUN) scripts/15_profitability.py --duration 4
 
 # phase 5 on the CONFIDENTIAL forecast: 24 variants of script 14 (storage already in the forecast x damping x
-# duration x horizon; ~3.5 h, resumable: finished variants are skipped), then the maximum supportable cost and
+# duration x horizon; resumable: finished variants are skipped), then the maximum supportable cost and
 # the summary (fiches/16_uncertainty.md). Night run, Mac plugged in, lid open:
-#   caffeinate -is make uncertainty JOBS=2      (~2.5 h; ~3.5-4 h with JOBS=1)
+#   caffeinate -is make uncertainty JOBS=2      (2 h 19 min measured on 30/11/2026; ~3.5 h with JOBS=1)
 uncertainty:
 	$(RUN) scripts/run_uncertainty.py --jobs $(JOBS)
 	$(RUN) scripts/15_profitability.py --uncertainty

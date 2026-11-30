@@ -158,13 +158,13 @@ Fait les 26 et 27/11/2026, sur la branche `ameliorations-equipe`, sans rien pous
 
 Fait le 29/11/2026 (**phase 5 : encadrer les incertitudes** sans attendre ENGIE), sans rien pousser :
 - **5.1** B(t), les batteries déjà dans la prévision : `implied_storage` (déficit du bilan horaire, imports comptés en production, borne haute supposée), `forecast.embedded_storage` (`none` / `estimated` / `manual`), script 14 `--embedded-storage`. Avec B > 0, X GW au total = X − B ajoutés ; X ≤ B marqué `already_in_forecast`. B = déficit ÷ durée de la batterie simulée (décision de Paul : même énergie en 2 h et en 4 h).
-- **5.2** grille de 24 variantes (`run_uncertainty.py`, `make uncertainty`), testée sur 2027 (24/24 réussies, 13 min avec `--jobs 2`). Contrôle de précision : `make precision`.
+- **5.2** grille de 24 variantes (`run_uncertainty.py`, `make uncertainty`), testée sur 2027 (24/24 réussies, 13 min avec `--jobs 2`), puis **grille complète lancée dans la nuit du 29 au 30/11/2026 : 24/24 réussies en 2 h 19 min** avec `--jobs 2`. Contrôle de précision : `make precision`.
 - **5.3** synthèse `16_uncertainty.py` : tornade, éventail, carte année × GW, route A contre route B, conclusions robustes, `summary.md`.
 - **5.4** coût maximal supportable (script 15) ; `economics.calculation_grid` (5, 7 et 9 % ; 10 et 15 ans ; dégradation 0) validée par Paul comme hypothèses de calcul ; `published_costs` vide.
 - **5.5** fiche 16, fiches 14 et 15, README français et anglais (section « Incertitudes »).
 
 Il reste :
-- **lancer la grille complète** (environ 2,5 h avec `--jobs 2`, accord de Paul nécessaire : plus de 30 min) : `caffeinate -is make uncertainty JOBS=2`, Mac branché, capot ouvert ;
+- relancer la grille si une hypothèse change (2 h 19 min avec `--jobs 2`, accord de Paul nécessaire : plus de 30 min) : `caffeinate -is make uncertainty JOBS=2`, Mac branché, capot ouvert ; résultats dans `data/processed/uncertainty/summary.md` (confidentiel) ;
 - les réponses d'ENGIE (ci-dessous), puis le rapport et la soutenance. Ne rien pousser sans l'accord de Paul.
 
 Questions ouvertes pour ENGIE :
