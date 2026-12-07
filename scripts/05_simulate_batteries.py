@@ -303,7 +303,7 @@ def export_excel(table: pd.DataFrame, summary: pd.DataFrame, gws, day, params: d
 
 
 def main() -> None:
-    cfg = yaml.safe_load((ROOT / "config" / "base.yaml").read_text())
+    cfg = yaml.safe_load((ROOT / "config" / "base.yaml").read_text(encoding="utf-8"))
     sim = cfg["simulation"]
     p = argparse.ArgumentParser()
     p.add_argument("--day", type=date.fromisoformat, default=date.fromisoformat(str(sim["day"])))

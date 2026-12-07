@@ -100,6 +100,33 @@ uv run ruff check .               # lint
 - **Prévision ENGIE :** la copier dans `data/forecast_base_case.xlsx` (confidentielle, ignorée par git).
 - **Emplacement :** garder le projet hors d'un dossier synchronisé par iCloud (Bureau, Documents).
 
+## Installation (Windows)
+
+Non testée sur un PC Windows : le code Python ne dépend pas du système, seules l'installation et les raccourcis
+changent. Dans PowerShell :
+
+```powershell
+winget install --id Git.Git -e          # si git n'est pas installé
+winget install --id astral-sh.uv -e     # uv, qui installe lui-même Python 3.11+
+# fermer et rouvrir PowerShell, puis :
+mkdir $HOME\Projets; cd $HOME\Projets
+git clone https://github.com/timothierry-oss/PCE-Engie.git
+cd PCE-Engie
+git switch ameliorations-equipe
+uv sync --all-groups
+uv run python -m pytest -q
+uv run streamlit run app/main.py        # interface des résultats, http://localhost:8501
+```
+
+- **Environnement :** pas besoin de `UV_PROJECT_ENVIRONMENT` ; uv crée `.venv` dans le projet (ignoré par git).
+- **Emplacement :** garder le projet hors d'un dossier synchronisé par OneDrive (Bureau, Documents), par exemple
+  dans `C:\Users\<nom>\Projets\`.
+- **Données :** elles sont dans le dépôt ; inutile de relancer les téléchargements pour les tests et l'interface.
+- **Raccourcis `make` :** `make` n'existe pas sous Windows. Lancer une à une les commandes du `Makefile` (ce ne sont
+  que des `uv run python scripts/...`) ; elles s'écrivent de la même façon dans PowerShell.
+- **Grille d'incertitudes (une nuit) :** `caffeinate` est propre au Mac ; désactiver la mise en veille dans les
+  paramètres d'alimentation de Windows, ou laisser ce calcul sur un Mac.
+
 ## Ordre de lancement
 
 Raccourci : `make all`, ou une étape à la fois (`make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make uncertainty`, `make precision`, `make test`). Les durées ont été mesurées le 26/11/2026 (le 29/11 pour les incertitudes) sur un MacBook M1 de 8 Go.

@@ -96,6 +96,33 @@ uv run ruff check .               # lint
 - **ENGIE forecast:** copy it to `data/forecast_base_case.xlsx` (confidential, git-ignored).
 - **Location:** keep the project outside iCloud-synced folders (Desktop, Documents).
 
+## Set-up (Windows)
+
+Not tested on a Windows PC: the Python code does not depend on the system; only the set-up and the shortcuts
+change. In PowerShell:
+
+```powershell
+winget install --id Git.Git -e          # if git is not installed
+winget install --id astral-sh.uv -e     # uv, which installs Python 3.11+ itself
+# close and reopen PowerShell, then:
+mkdir $HOME\Projets; cd $HOME\Projets
+git clone https://github.com/timothierry-oss/PCE-Engie.git
+cd PCE-Engie
+git switch ameliorations-equipe
+uv sync --all-groups
+uv run python -m pytest -q
+uv run streamlit run app/main.py        # results app, http://localhost:8501
+```
+
+- **Environment:** no need for `UV_PROJECT_ENVIRONMENT`; uv creates `.venv` in the project (git-ignored).
+- **Location:** keep the project outside OneDrive-synced folders (Desktop, Documents), for example in
+  `C:\Users\<name>\Projets\`.
+- **Data:** it is in the repository; no need to run the downloads again for the tests and the app.
+- **`make` shortcuts:** `make` does not exist on Windows. Run the commands of the `Makefile` one by one (they are
+  only `uv run python scripts/...`); they are written the same way in PowerShell.
+- **Uncertainty grid (one night):** `caffeinate` is Mac-only; turn off sleep in the Windows power settings, or
+  leave this run to a Mac.
+
 ## Running order
 
 Shortcut: `make all`, or one stage at a time: `make data`, `make validation`, `make simulation`, `make models`, `make forecast`, `make profitability`, `make uncertainty`, `make precision`, `make test`. Durations were measured on a MacBook M1 (8 GB); details per script are in [fiches/](fiches/README.md) (in French).
