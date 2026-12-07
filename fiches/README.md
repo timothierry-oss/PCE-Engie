@@ -12,6 +12,7 @@ Une fiche par script, à lire avant d'ouvrir le code. Chaque fiche dit à quoi s
 | Étape 2 : apprendre une approximation | [10](10_impact_model.md), [11](11_compare_models.md), [13](13_price_response.md) |
 | Étape 3 : appliquer à la prévision ENGIE | [14](14_lp_forecast.md) (référence), [12](12_adjust_forecast.md) (contre-vérification) |
 | Recommandations | [15](15_profitability.md), [16](16_uncertainty.md) (incertitudes et conclusions robustes) |
+| Lecture des résultats | [Interface Streamlit](app.md) (`uv run streamlit run app/main.py`) |
 
 **Correspondance avec les anciens noms espagnols :** [glossaire_es_en.md](glossaire_es_en.md).
 

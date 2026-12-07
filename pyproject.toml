@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]
+app = ["streamlit>=1.46"]   # results app: uv run streamlit run app/main.py
 
 [build-system]
 requires = ["hatchling"]

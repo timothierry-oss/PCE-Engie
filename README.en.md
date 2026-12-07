@@ -62,6 +62,26 @@ ENGIE has not yet answered several questions that change the results. Rather tha
 
 Precision of the equilibrium: `make precision` reruns the central case with LP tranches twice finer (0.125 GW) on 2027 and 2030; script 16 compares the revenues at 10 and 17 GW.
 
+## Results app
+
+A local app (Streamlit) makes the results readable without opening the code or the CSV files:
+
+```bash
+uv sync --all-groups              # once: installs streamlit (dependency group "app")
+uv run streamlit run app/main.py  # opens http://localhost:8501
+```
+
+Five pages, all following the scenario picked in the sidebar (B, α, duration, foresight): **Start here** (key
+figures, robust conclusions, data status), **Scenarios** (any quantity against the GW or the years, two scenarios
+side by side), **Profitability** (maximum supportable cost, your own cost, build now or wait, average or marginal
+revenue), **Prices before / after** (average day, one day, and the 2026 back-test on the real curves),
+**Uncertainty & checks** (tornado, range, route A against route B, checks). Every chart has a table under it,
+downloadable as CSV.
+
+The app reads `data/` at run time and holds no figure. It only listens on `localhost`
+(`.streamlit/config.toml`): **never deploy it online**, the results derived from the ENGIE forecast are
+confidential. Details (in French): [fiches/app.md](fiches/app.md).
+
 ## Set-up (macOS)
 
 ```bash

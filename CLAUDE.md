@@ -55,6 +55,9 @@ src/pce68/model/forecast.py          prévision ENGIE (forecast_base_case.xlsx) 
                                      stockage implicite B(t) (implied_storage, embedded_storage_gw)
 src/pce68/uncertainty.py             grille d'incertitudes (phase 5) : variantes, tornade, conclusions robustes
 src/pce68/excel.py                   mise en forme des tableaux Excel
+src/pce68/dashboard.py               données de l'interface (lecture seule des sorties 08, 13 à 16), testée sans Streamlit
+app/main.py, app/common.py, app/views/   interface Streamlit locale des résultats (5 pages, textes en anglais)
+.streamlit/config.toml               interface limitée à localhost, sans bouton « Deploy » ni statistiques d'usage
 scripts/01_download_omie.py          prix OMIE -> data/processed/omie_prices.parquet
 scripts/02_download_curves.py        courbes, réduites en parquet -> data/processed/curves/
 scripts/03_validate_curves.py        intersection des courbes contre le prix publié -> reports/validation/
@@ -74,6 +77,9 @@ scripts/run_uncertainty.py           lance les 24 variantes du 14 (reprise possi
 scripts/16_uncertainty.py            synthèse des incertitudes -> data/processed/uncertainty/ (CONFIDENTIEL)
 tests/                               pytest, un fichier par module
 ```
+
+L'interface (`app/`) lit `data/` à l'exécution et ne contient aucun chiffre : elle ne doit jamais être déployée
+en ligne (résultats confidentiels). Fiche : `fiches/app.md`.
 
 Les sorties dérivées de la prévision ENGIE restent dans `data/` (ignoré par git), jamais dans `reports/`.
 
@@ -112,6 +118,7 @@ uv run python scripts/16_uncertainty.py [--runs … --window 2027 2027]         
 caffeinate -is make uncertainty JOBS=2                                                # grille complète (une nuit)
 make precision                                                                        # tranches 2 fois plus fines
 make all | make data | make simulation | make models | make forecast | make test      # raccourcis
+uv run streamlit run app/main.py      # interface des résultats, http://localhost:8501
 ```
 
 Conventions : **le code est en anglais** (décision de Paul, chef de projet, le 26/11/2026) : noms de fonctions, de variables, de modules et de scripts, commentaires, docstrings, clés de config, colonnes des données. Le code a été traduit le 26/11/2026 sur la branche `ameliorations-equipe` ; n'écris plus de code en espagnol. Les explications à l'équipe restent en français. **Les sorties (textes des Excel, figures) sont en anglais**, comme le livrable pour ENGIE. Lint : `uv run ruff check .` (ligne maximale 110). Les hypothèses vont dans l'en-tête des modules ou dans `config/base.yaml`, pas dispersées dans le code.

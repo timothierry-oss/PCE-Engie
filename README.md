@@ -66,6 +66,26 @@ ENGIE n'a pas encore répondu à plusieurs questions qui changent les résultats
 
 Précision de l'équilibre : `make precision` relance le cas central avec des tranches deux fois plus fines (0,125 GW) sur 2027 et 2030 ; le script 16 compare les revenus à 10 et 17 GW.
 
+## Interface des résultats
+
+Une interface locale (Streamlit) rend les résultats lisibles sans ouvrir le code ni les CSV :
+
+```bash
+uv sync --all-groups              # une fois : installe streamlit (groupe « app »)
+uv run streamlit run app/main.py  # s'ouvre sur http://localhost:8501
+```
+
+Cinq pages, qui suivent toutes le scénario choisi dans la barre latérale (B, α, durée, horizon) :
+**Start here** (chiffres clés, conclusions robustes, état des données), **Scenarios** (toute grandeur selon les
+GW ou les années, deux scénarios côte à côte), **Profitability** (coût maximal supportable, votre propre coût,
+construire maintenant ou attendre, revenu moyen ou marginal), **Prices before / after** (journée moyenne, un jour,
+et le back-test 2026 sur les vraies courbes), **Uncertainty & checks** (tornade, fourchette, route A contre route B,
+contrôles). Sous chaque graphique, un tableau téléchargeable en CSV.
+
+L'interface lit `data/` à l'exécution et ne contient aucun chiffre. Elle n'écoute que sur `localhost`
+(`.streamlit/config.toml`) : **ne jamais la déployer en ligne**, les résultats dérivés de la prévision ENGIE sont
+confidentiels. Détails : [fiches/app.md](fiches/app.md).
+
 ## Installation (macOS)
 
 ```bash

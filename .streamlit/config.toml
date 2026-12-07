@@ -1,0 +1,12 @@
+# Results app (app/main.py): local only. The results derived from the ENGIE forecast are confidential, so the
+# server listens on this computer only (not on the school or home network) and sends no usage statistics.
+[server]
+address = "localhost"
+port = 8501
+
+[browser]
+gatherUsageStats = false
+serverAddress = "localhost"
+
+[client]
+toolbarMode = "minimal"   # hides the "Deploy" button: this app must not be published
